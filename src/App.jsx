@@ -37,8 +37,8 @@ const SUPABASE_URL = 'COLE_SUA_PROJECT_URL_AQUI';
 const SUPABASE_ANON_KEY = 'COLE_SUA_ANON_PUBLIC_KEY_AQUI';
 // ============================================================================
 
-const DEFAULT_SB_URL = SUPABASE_URL.startsWith('http') ? SUPABASE_URL : '';
-const DEFAULT_SB_KEY = SUPABASE_ANON_KEY.startsWith('eyJ') ? SUPABASE_ANON_KEY : '';
+const DEFAULT_SB_URL = SUPABASE_URL.startsWith('http') ? SUPABASE_URL : 'https://buccswnrmghajttvwtro.supabase.co';
+const DEFAULT_SB_KEY = SUPABASE_ANON_KEY.startsWith('eyJ') ? SUPABASE_ANON_KEY : 'sb_publishable_hBC-cj5NFsF3CikfkTSqZA_ENFedRgs';
 
 /**
  * ============================================================================

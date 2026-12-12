@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 
 // ============================================================================
-// 👇 COLE SUAS CREDENCIAIS DO SUPABASE AQUI (Project Settings > API) 👇
+// CREDENCIAIS DO SUPABASE CONFIGURADAS (Project Settings > API)
 // ============================================================================
 const SUPABASE_URL = 'https://buccswnrmghajttvwtro.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_hBC-cj5NFsF3CikfkTSqZA_ENFedRgs';
@@ -613,6 +613,14 @@ export default function App() {
       // 2. Buscar Aulas e sincronizar o perfil atualizado do usuário logado
       if (token) {
         const userRes = await fetch(`${cleanUrl}/auth/v1/user`, { headers });
+        if (userRes.status === 401 || userRes.status === 403) {
+          localStorage.removeItem('rv_token');
+          localStorage.removeItem('rv_user');
+          setSessionToken('');
+          setCurrentUser(null);
+          setActiveView('landing');
+          return;
+        }
         if (userRes.ok) {
           const authUser = await userRes.json();
           if (authUser?.id) {
@@ -698,6 +706,31 @@ export default function App() {
     }
   };
 
+  // Captura o retorno do link de confirmação de e-mail do Supabase (#access_token ou #error)
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash || hash.length < 2) return;
+
+    const params = new URLSearchParams(hash.substring(1));
+    const accessToken = params.get('access_token');
+    const errorDesc = params.get('error_description');
+
+    if (accessToken) {
+      localStorage.setItem('rv_token', accessToken);
+      setSessionToken(accessToken);
+      setActiveView('lms');
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      notify(
+        lang === 'pt'
+          ? 'E-mail confirmado com sucesso! Bem-vindo ao Ready Vessels.'
+          : 'Email confirmed successfully! Welcome to Ready Vessels.'
+      );
+    } else if (errorDesc) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      notify(decodeURIComponent(errorDesc.replace(/\+/g, ' ')), 'error');
+    }
+  }, []);
+
   useEffect(() => {
     if (sbUrl && sbKey) {
       if (currentUser?.id?.startsWith('demo-')) {
@@ -707,6 +740,15 @@ export default function App() {
         setSessionToken('');
       }
       fetchSupabaseData(sbUrl, sbKey, sessionToken);
+
+      // Re-sincroniza o nível de acesso (role) sempre que você voltar para a aba do site
+      const handleWindowFocus = () => {
+        if (sessionToken) {
+          fetchSupabaseData(sbUrl, sbKey, sessionToken);
+        }
+      };
+      window.addEventListener('focus', handleWindowFocus);
+      return () => window.removeEventListener('focus', handleWindowFocus);
     }
   }, [sbUrl, sbKey, sessionToken]);
 
@@ -798,9 +840,10 @@ export default function App() {
 
     setAuthLoading(true);
     const cleanUrl = sbUrl.replace(/\/$/, '');
+    const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : '';
     const endpoint =
       authMode === 'signup'
-        ? `${cleanUrl}/auth/v1/signup`
+        ? `${cleanUrl}/auth/v1/signup${redirectOrigin ? `?redirect_to=${encodeURIComponent(redirectOrigin)}` : ''}`
         : `${cleanUrl}/auth/v1/token?grant_type=password`;
 
     try {
@@ -847,7 +890,10 @@ export default function App() {
         const profRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${data.user.id}&select=*`, {
           headers: authHeaders
         });
-        const profData = profRes.ok ? await profRes.json() : [];
+        if (!profRes.ok) {
+          throw new Error('Não foi possível ler seu perfil no Supabase. Verifique se o SQL principal foi executado.');
+        }
+        const profData = await profRes.json();
         let profile = profData?.[0];
 
         // Se o usuário existe no Auth mas não na tabela profiles, cria o registro agora
@@ -865,8 +911,17 @@ export default function App() {
             headers: { ...authHeaders, Prefer: 'return=representation' },
             body: JSON.stringify(fallbackProfile)
           });
-          const inserted = insertRes.ok ? await insertRes.json() : [];
-          profile = inserted?.[0] || fallbackProfile;
+          if (insertRes.ok) {
+            const inserted = await insertRes.json();
+            profile = inserted?.[0] || fallbackProfile;
+          } else {
+            // Caso o gatilho do banco já tenha criado a linha simultaneamente, busca novamente
+            const retryRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${data.user.id}&select=*`, {
+              headers: authHeaders
+            });
+            const retryData = retryRes.ok ? await retryRes.json() : [];
+            profile = retryData?.[0] || fallbackProfile;
+          }
         }
 
         setCurrentUser(profile);

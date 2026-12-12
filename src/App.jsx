@@ -26,7 +26,10 @@ import {
   ChevronDown,
   Volume2,
   X,
-  Check
+  Check,
+  Users,
+  LogOut,
+  Search
 } from 'lucide-react';
 
 // ============================================================================
@@ -36,8 +39,8 @@ const SUPABASE_URL = 'COLE_SUA_PROJECT_URL_AQUI';
 const SUPABASE_ANON_KEY = 'COLE_SUA_ANON_PUBLIC_KEY_AQUI';
 // ============================================================================
 
-const DEFAULT_SB_URL = SUPABASE_URL.startsWith('http') ? SUPABASE_URL : 'https://buccswnrmghajttvwtro.supabase.co';
-const DEFAULT_SB_KEY = SUPABASE_ANON_KEY.startsWith('eyJ') ? SUPABASE_ANON_KEY : 'sb_publishable_hBC-cj5NFsF3CikfkTSqZA_ENFedRgs';
+const DEFAULT_SB_URL = SUPABASE_URL.startsWith('http') ? SUPABASE_URL : '';
+const DEFAULT_SB_KEY = SUPABASE_ANON_KEY.startsWith('eyJ') ? SUPABASE_ANON_KEY : '';
 
 /**
  * ============================================================================
@@ -125,7 +128,8 @@ const TRANSLATIONS = {
     materials_header: 'Materiais Complementares (PDF)',
     trilha_playlist_t: 'Trilha dos 10 Módulos',
     support_wsp: 'Suporte via WhatsApp',
-    support_wsp_desc: 'Dúvidas no uso do aplicativo ou cronogramas no campo? Fale diretamente com a equipe.'
+    support_wsp_desc: 'Dúvidas no uso do aplicativo ou cronogramas no campo? Fale diretamente com a equipe.',
+    btn_logout: 'Sair'
   },
   en: {
     view_landing: 'Public View',
@@ -198,13 +202,31 @@ const TRANSLATIONS = {
     materials_header: 'Support Materials (PDF)',
     trilha_playlist_t: '10-Module Track',
     support_wsp: 'WhatsApp Support',
-    support_wsp_desc: 'Questions using the app or field schedules? Speak directly with our team.'
+    support_wsp_desc: 'Questions using the app or field schedules? Speak directly with our team.',
+    btn_logout: 'Sign Out'
   }
 };
 
 // ----------------------------------------------------------------------------
 // 2. DADOS INICIAIS DE FALLBACK (USADOS ANTES DE CONECTAR AS CHAVES DO SUPABASE)
 // ----------------------------------------------------------------------------
+const INITIAL_USERS = [
+  {
+    id: 'u-1',
+    full_name: 'Ana Maria Souza',
+    email: 'ana.maria@jocum.org.br',
+    ywam_base: 'JOCUM Manaus',
+    role: 'student'
+  },
+  {
+    id: 'u-2',
+    full_name: 'Dr. Roberto Mendes',
+    email: 'roberto.rv@shemaywam.com',
+    ywam_base: 'Equipe Ready Vessels',
+    role: 'teacher'
+  }
+];
+
 const INITIAL_MODULES = [
   {
     id: 'm1',
@@ -427,24 +449,21 @@ export default function App() {
   const sbKey = DEFAULT_SB_KEY;
   const [isConnectedLive, setIsConnectedLive] = useState(false);
 
-  // Estados de Autenticação & Perfil (RBAC: 'student' | 'teacher' | 'admin')
+  // Estados de Autenticação & Perfil (Primeiro acesso sempre inicia deslogado -> cadastro como 'student')
   const [sessionToken, setSessionToken] = useState(() => localStorage.getItem('rv_token') || '');
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem('rv_user');
-    return saved
-      ? JSON.parse(saved)
-      : {
-          id: 'demo-user',
-          full_name: 'Lucas Silva (Demo)',
-          email: 'lucas@jocum.org.br',
-          ywam_base: 'JOCUM Brasil',
-          role: 'student'
-        };
+    return saved ? JSON.parse(saved) : null;
   });
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [authForm, setAuthForm] = useState({ full_name: '', email: '', password: '', ywam_base: '' });
   const [authLoading, setAuthLoading] = useState(false);
+
+  // Estados do Painel Admin (Gestão de Usuários & CMS)
+  const [adminTab, setAdminTab] = useState('users'); // 'users' | 'lessons'
+  const [usersList, setUsersList] = useState(INITIAL_USERS);
+  const [userSearch, setUserSearch] = useState('');
 
   // Estados Pedagógicos (Módulos, Aulas, Progresso, Q&A)
   const [modules, setModules] = useState(INITIAL_MODULES);
@@ -490,6 +509,41 @@ export default function App() {
   const notify = (msg, type = 'success') => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 4000);
+  };
+
+  // Helper para formatar o rótulo do nível de acesso
+  const getRoleLabel = (role) => {
+    if (role === 'admin') return lang === 'pt' ? 'Administrador' : 'Administrator';
+    if (role === 'teacher') return lang === 'pt' ? 'Professor RV' : 'RV Teacher';
+    return lang === 'pt' ? 'Estudante' : 'Student';
+  };
+
+  // Encerrar sessão (Logout)
+  const handleLogout = () => {
+    localStorage.removeItem('rv_token');
+    localStorage.removeItem('rv_user');
+    setSessionToken('');
+    setCurrentUser(null);
+    setActiveView('landing');
+    notify(lang === 'pt' ? 'Sessão encerrada com segurança.' : 'Signed out safely.');
+  };
+
+  // Proteção de acesso ao clicar em "Acessar Treinamento"
+  const handleEnterTraining = (moduleId = null) => {
+    if (moduleId) {
+      setSelectedModuleId(moduleId);
+    }
+    if (!currentUser) {
+      setAuthMode('login');
+      setShowAuthModal(true);
+      notify(
+        lang === 'pt'
+          ? 'Faça login ou cadastre-se para acessar a sala de aula.'
+          : 'Sign in or register to access the classroom.'
+      );
+      return;
+    }
+    setActiveView('lms');
   };
 
   // --------------------------------------------------------------------------
@@ -575,21 +629,100 @@ export default function App() {
     }
   }, [sbUrl, sbKey, sessionToken]);
 
-  // Login ou Cadastro Real no Supabase Auth
+  // Buscar lista completa de usuários quando um Administrador abre o Painel Admin
+  const fetchUsersList = async () => {
+    if (!sbUrl || !sbKey || !sessionToken || currentUser?.role !== 'admin') return;
+    try {
+      const cleanUrl = sbUrl.replace(/\/$/, '');
+      const res = await fetch(`${cleanUrl}/rest/v1/profiles?select=*&order=created_at.desc`, {
+        headers: {
+          apikey: sbKey,
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.length > 0) {
+          setUsersList(data);
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao carregar lista de usuários:', err);
+    }
+  };
+
+  useEffect(() => {
+    if (activeView === 'admin' && currentUser?.role === 'admin') {
+      fetchUsersList();
+    }
+  }, [activeView, currentUser]);
+
+  // Alterar o nível de acesso (student | teacher | admin) de um usuário cadastrado
+  const handleUpdateUserRole = async (targetUserId, newRole) => {
+    if (currentUser?.role !== 'admin') return;
+
+    if (sbUrl && sbKey && sessionToken && !targetUserId.startsWith('u-') && !targetUserId.startsWith('demo-')) {
+      try {
+        const cleanUrl = sbUrl.replace(/\/$/, '');
+        const res = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${targetUserId}`, {
+          method: 'PATCH',
+          headers: {
+            apikey: sbKey,
+            Authorization: `Bearer ${sessionToken}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal'
+          },
+          body: JSON.stringify({ role: newRole })
+        });
+        if (!res.ok) {
+          throw new Error('Verifique se a política RLS de Admin foi aplicada no Supabase.');
+        }
+      } catch (err) {
+        notify(err.message, 'error');
+        return;
+      }
+    }
+
+    setUsersList((prev) => prev.map((u) => (u.id === targetUserId ? { ...u, role: newRole } : u)));
+
+    if (targetUserId === currentUser.id) {
+      const updatedSelf = { ...currentUser, role: newRole };
+      setCurrentUser(updatedSelf);
+      localStorage.setItem('rv_user', JSON.stringify(updatedSelf));
+      if (newRole !== 'admin') {
+        setActiveView('lms');
+      }
+    }
+
+    notify(
+      lang === 'pt'
+        ? `Nível de acesso atualizado para ${getRoleLabel(newRole)}!`
+        : `User role updated to ${getRoleLabel(newRole)}!`
+    );
+  };
+
+  // Login ou Cadastro Real no Supabase Auth (Primeiro acesso sempre com perfil 'student')
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     if (!sbUrl || !sbKey) {
-      const demoUser = {
-        id: 'demo-user',
-        full_name: authForm.full_name || 'Missionário JOCUM',
+      const studentUser = {
+        id: `demo-${Date.now()}`,
+        full_name: authForm.full_name || authForm.email.split('@')[0] || 'Missionário JOCUM',
         email: authForm.email,
         ywam_base: authForm.ywam_base || 'Base JOCUM',
         role: 'student'
       };
-      setCurrentUser(demoUser);
+      setCurrentUser(studentUser);
+      localStorage.setItem('rv_user', JSON.stringify(studentUser));
+      setUsersList((prev) => [studentUser, ...prev]);
       setShowAuthModal(false);
       setActiveView('lms');
-      notify('Acesso liberado (Modo Demonstração). Conecte suas chaves Supabase para login real.');
+      notify(
+        lang === 'pt'
+          ? `Bem-vindo(a), ${studentUser.full_name}! Acesso liberado como Estudante.`
+          : `Welcome, ${studentUser.full_name}! Logged in as Student.`
+      );
       return;
     }
 
@@ -657,8 +790,8 @@ export default function App() {
       } else if (authMode === 'signup') {
         notify(
           lang === 'pt'
-            ? 'Cadastro realizado! Verifique seu e-mail ou faça login.'
-            : 'Registered! Check your email or sign in.'
+            ? 'Cadastro realizado como Estudante! Faça login para entrar.'
+            : 'Registered as Student! Sign in to continue.'
         );
         setAuthMode('login');
       }
@@ -702,7 +835,7 @@ export default function App() {
 
   // Enviar Pergunta no Q&A
   const handlePostQuestion = async () => {
-    if (!newQuestionText.trim()) return;
+    if (!newQuestionText.trim() || !currentUser) return;
 
     const tempQuestion = {
       id: `q-${Date.now()}`,
@@ -713,7 +846,7 @@ export default function App() {
       answers: []
     };
 
-    if (sbUrl && sbKey && sessionToken && currentUser.id !== 'demo-user') {
+    if (sbUrl && sbKey && sessionToken && !currentUser.id.startsWith('demo-')) {
       try {
         const cleanUrl = sbUrl.replace(/\/$/, '');
         await fetch(`${cleanUrl}/rest/v1/lesson_questions`, {
@@ -742,14 +875,14 @@ export default function App() {
   // Responder Pergunta (Restrito a Professores RV e Admins)
   const handlePostAnswer = async (questionId) => {
     const answerText = (replyTexts[questionId] || '').trim();
-    if (!answerText) return;
+    if (!answerText || !currentUser) return;
 
     if (currentUser.role !== 'teacher' && currentUser.role !== 'admin') {
       notify('Apenas Professores RV ou Administradores podem responder dúvidas.', 'error');
       return;
     }
 
-    if (sbUrl && sbKey && sessionToken && currentUser.id !== 'demo-user') {
+    if (sbUrl && sbKey && sessionToken && !currentUser.id.startsWith('demo-')) {
       try {
         const cleanUrl = sbUrl.replace(/\/$/, '');
         await fetch(`${cleanUrl}/rest/v1/lesson_answers`, {
@@ -796,7 +929,7 @@ export default function App() {
   // Criar Nova Aula via Painel Admin (CMS)
   const handleCreateLesson = async (e) => {
     e.preventDefault();
-    if (!newLessonForm.title_pt) return;
+    if (!newLessonForm.title_pt || currentUser?.role !== 'admin') return;
 
     let cleanVideoId = newLessonForm.bunny_video_id.trim();
     if (cleanVideoId.includes('v=')) {
@@ -812,7 +945,7 @@ export default function App() {
       materials: []
     };
 
-    if (sbUrl && sbKey && sessionToken && currentUser.id !== 'demo-user') {
+    if (sbUrl && sbKey && sessionToken && !currentUser.id.startsWith('demo-')) {
       try {
         const cleanUrl = sbUrl.replace(/\/$/, '');
         const res = await fetch(`${cleanUrl}/rest/v1/lessons`, {
@@ -879,6 +1012,19 @@ export default function App() {
 
   const progressPercentage = Math.min(100, Math.round((completedLessons.length / Math.max(1, lessons.length)) * 100));
 
+  const filteredUsers = useMemo(() => {
+    const term = userSearch.trim().toLowerCase();
+    if (!term) return usersList;
+    return usersList.filter(
+      (u) =>
+        (u.full_name || '').toLowerCase().includes(term) ||
+        (u.email || '').toLowerCase().includes(term) ||
+        (u.ywam_base || '').toLowerCase().includes(term)
+    );
+  }, [usersList, userSearch]);
+
+  const isAdmin = currentUser?.role === 'admin';
+
   // --------------------------------------------------------------------------
   // 5. RENDERIZAÇÃO DA INTERFACE (DESIGN SYSTEM SHEMÁ)
   // --------------------------------------------------------------------------
@@ -887,91 +1033,57 @@ export default function App() {
       className="min-h-screen flex flex-col text-[#0A0703]"
       style={{ backgroundColor: '#F6F5EB', fontFamily: "'Montserrat', sans-serif" }}
     >
-      {/* ================= BARRA SUPERIOR DE CONTROLE & NAVEGAÇÃO ================= */}
-      <div className="bg-[#3F3E20] text-[#F6F5EB] text-xs py-2 px-4 sticky top-0 z-50 shadow-md flex flex-wrap justify-between items-center border-b border-[#C5C29F]/30 gap-2">
-        <div className="flex items-center space-x-3">
-          <span
-            className={`inline-block w-2.5 h-2.5 rounded-full ${
-              isConnectedLive ? 'bg-emerald-400' : 'bg-[#BE4A01] animate-pulse'
-            }`}
-          />
-          <span
-            className="font-bold uppercase tracking-wider text-[#C5C29F]"
-            style={{ fontFamily: "'Montserrat Alternates', sans-serif" }}
-          >
-            Ready Vessels Online
-          </span>
-        </div>
-
-        <div className="flex items-center flex-wrap gap-2">
-          {/* Alternador de Visão (Pública | LMS | Admin CMS) */}
-          <div className="bg-[#0A0703]/50 p-1 rounded-lg flex text-xs border border-[#C5C29F]/20">
-            <button
-              onClick={() => setActiveView('landing')}
-              className={`px-3 py-1 rounded-md font-semibold transition flex items-center space-x-1 ${
-                activeView === 'landing' ? 'bg-[#BE4A01] text-white shadow' : 'text-[#C5C29F] hover:text-white'
+      {/* ================= BARRA SUPERIOR EXCLUSIVA DO ADMINISTRADOR ================= */}
+      {isAdmin && (
+        <div className="bg-[#3F3E20] text-[#F6F5EB] text-xs py-2 px-4 sticky top-0 z-50 shadow-md flex flex-wrap justify-between items-center border-b border-[#C5C29F]/30 gap-2">
+          <div className="flex items-center space-x-3">
+            <span
+              className={`inline-block w-2.5 h-2.5 rounded-full ${
+                isConnectedLive ? 'bg-emerald-400' : 'bg-[#BE4A01] animate-pulse'
               }`}
+            />
+            <span
+              className="font-bold uppercase tracking-wider text-[#C5C29F]"
+              style={{ fontFamily: "'Montserrat Alternates', sans-serif" }}
             >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{t.view_landing}</span>
-            </button>
-            <button
-              onClick={() => setActiveView('lms')}
-              className={`px-3 py-1 rounded-md font-semibold transition flex items-center space-x-1 ${
-                activeView === 'lms' ? 'bg-[#BE4A01] text-white shadow' : 'text-[#C5C29F] hover:text-white'
-              }`}
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              <span>{t.view_lms}</span>
-            </button>
-            <button
-              onClick={() => setActiveView('admin')}
-              className={`px-3 py-1 rounded-md font-semibold transition flex items-center space-x-1 ${
-                activeView === 'admin' ? 'bg-[#BE4A01] text-white shadow' : 'text-[#C5C29F] hover:text-white'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{t.view_admin}</span>
-            </button>
+              Modo Administrador
+            </span>
           </div>
 
-          {/* Seletor Rápido de Papel (RBAC) para testes */}
-          <select
-            value={currentUser.role}
-            onChange={(e) => {
-              const updated = { ...currentUser, role: e.target.value };
-              setCurrentUser(updated);
-              notify(`Perfil ativo: ${e.target.value.toUpperCase()}`);
-            }}
-            className="bg-[#0A0703]/50 text-[#C5C29F] border border-[#C5C29F]/30 rounded-lg px-2 py-1 text-[11px] font-bold focus:outline-none"
-            title="Simular nível de acesso (RBAC)"
-          >
-            <option value="student">Perfil: Aluno</option>
-            <option value="teacher">Perfil: Professor RV</option>
-            <option value="admin">Perfil: Admin</option>
-          </select>
-
-          {/* Seletor de Idioma PT / EN */}
-          <div className="flex items-center bg-[#0A0703]/50 rounded-lg p-1 border border-[#C5C29F]/20">
-            <button
-              onClick={() => setLang('pt')}
-              className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
-                lang === 'pt' ? 'bg-[#C5C29F] text-[#3F3E20]' : 'text-[#C5C29F] hover:text-white'
-              }`}
-            >
-              PT
-            </button>
-            <button
-              onClick={() => setLang('en')}
-              className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
-                lang === 'en' ? 'bg-[#C5C29F] text-[#3F3E20]' : 'text-[#C5C29F] hover:text-white'
-              }`}
-            >
-              EN
-            </button>
+          <div className="flex items-center flex-wrap gap-2">
+            {/* Alternador de Visão (Pública | LMS | Admin CMS) */}
+            <div className="bg-[#0A0703]/50 p-1 rounded-lg flex text-xs border border-[#C5C29F]/20">
+              <button
+                onClick={() => setActiveView('landing')}
+                className={`px-3 py-1 rounded-md font-semibold transition flex items-center space-x-1 ${
+                  activeView === 'landing' ? 'bg-[#BE4A01] text-white shadow' : 'text-[#C5C29F] hover:text-white'
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>{t.view_landing}</span>
+              </button>
+              <button
+                onClick={() => setActiveView('lms')}
+                className={`px-3 py-1 rounded-md font-semibold transition flex items-center space-x-1 ${
+                  activeView === 'lms' ? 'bg-[#BE4A01] text-white shadow' : 'text-[#C5C29F] hover:text-white'
+                }`}
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                <span>{t.view_lms}</span>
+              </button>
+              <button
+                onClick={() => setActiveView('admin')}
+                className={`px-3 py-1 rounded-md font-semibold transition flex items-center space-x-1 ${
+                  activeView === 'admin' ? 'bg-[#BE4A01] text-white shadow' : 'text-[#C5C29F] hover:text-white'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{t.view_admin}</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* ===================================================================== */}
       {/* VISÃO 1: ÁREA PÚBLICA (LANDING PAGE INSTITUCIONAL & OFERTAS)          */}
@@ -979,7 +1091,11 @@ export default function App() {
       {activeView === 'landing' && (
         <div className="flex-1">
           {/* Header Institucional */}
-          <header className="border-b border-[#C5C29F]/40 bg-[#F6F5EB]/95 backdrop-blur sticky top-[44px] z-40">
+          <header
+            className={`border-b border-[#C5C29F]/40 bg-[#F6F5EB]/95 backdrop-blur sticky ${
+              isAdmin ? 'top-[44px]' : 'top-0'
+            } z-40`}
+          >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex justify-between items-center">
               {/* Marca Ready Vessels (Identidade Visual SHEMÁ) */}
               <div className="flex items-center space-x-3">
@@ -1041,16 +1157,50 @@ export default function App() {
                 </a>
               </nav>
 
-              {/* Botões Login / Acesso */}
+              {/* Seletor de Idioma + Botões Login / Acesso */}
               <div className="flex items-center space-x-2">
+                <div className="flex items-center bg-[#3F3E20]/10 rounded-lg p-1 border border-[#C5C29F]/60">
+                  <button
+                    onClick={() => setLang('pt')}
+                    className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
+                      lang === 'pt' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20] hover:bg-[#C5C29F]/40'
+                    }`}
+                  >
+                    PT
+                  </button>
+                  <button
+                    onClick={() => setLang('en')}
+                    className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
+                      lang === 'en' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20] hover:bg-[#C5C29F]/40'
+                    }`}
+                  >
+                    EN
+                  </button>
+                </div>
+
+                {!currentUser ? (
+                  <button
+                    onClick={() => {
+                      setAuthMode('login');
+                      setShowAuthModal(true);
+                    }}
+                    className="border border-[#C5C29F] bg-white hover:bg-[#C5C29F]/20 text-[#3F3E20] px-4 py-2.5 rounded-xl text-xs font-bold transition"
+                  >
+                    {t.btn_login}
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleLogout}
+                    className="border border-[#C5C29F] bg-white hover:bg-red-50 text-[#3F3E20] px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-1"
+                    title={t.btn_logout}
+                  >
+                    <LogOut className="w-3.5 h-3.5 text-[#BE4A01]" />
+                    <span className="hidden sm:inline">{t.btn_logout}</span>
+                  </button>
+                )}
+
                 <button
-                  onClick={() => setShowAuthModal(true)}
-                  className="border border-[#C5C29F] bg-white hover:bg-[#C5C29F]/20 text-[#3F3E20] px-4 py-2.5 rounded-xl text-xs font-bold transition"
-                >
-                  {t.btn_login}
-                </button>
-                <button
-                  onClick={() => setActiveView('lms')}
+                  onClick={() => handleEnterTraining()}
                   className="bg-[#BE4A01] hover:bg-[#9E3B00] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition shadow-md flex items-center space-x-2"
                 >
                   <span>{t.btn_enter_platform}</span>
@@ -1092,7 +1242,7 @@ export default function App() {
 
                 <div className="pt-2 flex flex-wrap gap-4">
                   <button
-                    onClick={() => setActiveView('lms')}
+                    onClick={() => handleEnterTraining()}
                     className="bg-[#BE4A01] hover:bg-[#9E3B00] text-white px-8 py-4 rounded-xl font-bold shadow-lg transition flex items-center space-x-2 text-sm"
                   >
                     <Play className="w-5 h-5" />
@@ -1157,7 +1307,7 @@ export default function App() {
                       </div>
                     </div>
                     <button
-                      onClick={() => setActiveView('lms')}
+                      onClick={() => handleEnterTraining()}
                       className="bg-[#BE4A01] hover:bg-[#9E3B00] text-white p-2.5 rounded-lg transition"
                     >
                       <Play className="w-4 h-4" />
@@ -1272,10 +1422,7 @@ export default function App() {
                 {modules.map((mod) => (
                   <div
                     key={mod.id}
-                    onClick={() => {
-                      setSelectedModuleId(mod.id);
-                      setActiveView('lms');
-                    }}
+                    onClick={() => handleEnterTraining(mod.id)}
                     className="bg-white p-5 rounded-xl border border-[#C5C29F]/60 shadow-sm hover:border-[#BE4A01] hover:shadow-md transition cursor-pointer flex flex-col justify-between"
                   >
                     <div>
@@ -1477,7 +1624,7 @@ export default function App() {
       {/* ===================================================================== */}
       {/* VISÃO 2: PORTAL LMS (SALA DE AULA DO MISSIONÁRIO LOGADO)              */}
       {/* ===================================================================== */}
-      {activeView === 'lms' && (
+      {activeView === 'lms' && currentUser && (
         <div className="flex-1 flex flex-col">
           {/* Header do Portal LMS */}
           <header className="bg-white border-b border-[#C5C29F]/60 px-4 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-4">
@@ -1502,7 +1649,27 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center space-x-5">
+            <div className="flex items-center space-x-4">
+              {/* Seletor de Idioma PT / EN na Sala de Aula */}
+              <div className="flex items-center bg-[#3F3E20]/10 rounded-lg p-1 border border-[#C5C29F]/60">
+                <button
+                  onClick={() => setLang('pt')}
+                  className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
+                    lang === 'pt' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20] hover:bg-[#C5C29F]/40'
+                  }`}
+                >
+                  PT
+                </button>
+                <button
+                  onClick={() => setLang('en')}
+                  className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
+                    lang === 'en' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20] hover:bg-[#C5C29F]/40'
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+
               {/* Barra de Progresso */}
               <div className="hidden sm:block text-right">
                 <div className="flex justify-between text-[11px] font-bold text-[#3F3E20] mb-1">
@@ -1517,15 +1684,22 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Usuário Logado */}
+              {/* Usuário Logado & Logout */}
               <div className="flex items-center space-x-2 border-l border-[#C5C29F]/60 pl-4">
                 <div className="w-8 h-8 rounded-full bg-[#3F3E20] text-[#F6F5EB] font-bold text-xs flex items-center justify-center">
-                  {currentUser.full_name.slice(0, 2).toUpperCase()}
+                  {(currentUser.full_name || 'RV').slice(0, 2).toUpperCase()}
                 </div>
                 <div className="text-xs">
                   <p className="font-bold text-[#3F3E20]">{currentUser.full_name}</p>
-                  <p className="text-[10px] font-bold text-[#777D45] uppercase">{currentUser.role}</p>
+                  <p className="text-[10px] font-bold text-[#777D45] uppercase">{getRoleLabel(currentUser.role)}</p>
                 </div>
+                <button
+                  onClick={handleLogout}
+                  className="ml-2 p-2 rounded-lg text-[#3F3E20]/70 hover:text-[#BE4A01] hover:bg-[#C5C29F]/20 transition"
+                  title={t.btn_logout}
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
               </div>
             </div>
           </header>
@@ -1888,136 +2062,233 @@ export default function App() {
       )}
 
       {/* ===================================================================== */}
-      {/* VISÃO 3: PAINEL ADMIN (CMS PARA GESTÃO DE AULAS E CONTEÚDO)            */}
+      {/* VISÃO 3: PAINEL ADMIN (GESTÃO DE USUÁRIOS & CMS DE AULAS)             */}
       {/* ===================================================================== */}
-      {activeView === 'admin' && (
-        <div className="max-w-4xl mx-auto px-4 py-10 w-full space-y-6">
-          <div className="bg-white p-6 rounded-2xl border border-[#C5C29F]/70 shadow-sm flex justify-between items-center">
+      {activeView === 'admin' && isAdmin && (
+        <div className="max-w-5xl mx-auto px-4 py-10 w-full space-y-6">
+          <div className="bg-white p-6 rounded-2xl border border-[#C5C29F]/70 shadow-sm flex flex-wrap justify-between items-center gap-4">
             <div>
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#BE4A01]">
-                CMS Ready Vessels
+                Administração Ready Vessels
               </span>
-              <h2 className="text-xl font-extrabold text-[#3F3E20]">Cadastrar Nova Aula na Trilha</h2>
+              <h2 className="text-xl font-extrabold text-[#3F3E20]">Painel de Controle & Permissões</h2>
               <p className="text-xs text-[#3F3E20]/70 mt-1">
-                Adicione vídeos do YouTube "Não Listado", áudios MP3 offline e dinâmicas práticas diretamente no Supabase.
+                Gerencie os níveis de acesso (Estudante, Professor RV ou Administrador) e publique novas aulas.
               </p>
             </div>
-            <button
-              onClick={() => setActiveView('lms')}
-              className="text-xs font-bold text-[#3F3E20] bg-[#C5C29F]/30 px-4 py-2 rounded-xl"
-            >
-              Ver na Sala de Aula
-            </button>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => setAdminTab('users')}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 transition ${
+                  adminTab === 'users'
+                    ? 'bg-[#BE4A01] text-white shadow'
+                    : 'bg-[#F6F5EB] text-[#3F3E20] border border-[#C5C29F]'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                <span>Gestão de Usuários</span>
+              </button>
+              <button
+                onClick={() => setAdminTab('lessons')}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 transition ${
+                  adminTab === 'lessons'
+                    ? 'bg-[#BE4A01] text-white shadow'
+                    : 'bg-[#F6F5EB] text-[#3F3E20] border border-[#C5C29F]'
+                }`}
+              >
+                <Plus className="w-4 h-4" />
+                <span>Cadastrar Aulas</span>
+              </button>
+            </div>
           </div>
 
-          <form onSubmit={handleCreateLesson} className="bg-white p-8 rounded-2xl border border-[#C5C29F]/70 shadow-md space-y-5">
-            <div className="grid sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-[#3F3E20] mb-1">Módulo da Trilha</label>
-                <select
-                  value={newLessonForm.module_id}
-                  onChange={(e) => setNewLessonForm({ ...newLessonForm, module_id: e.target.value })}
-                  className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-                >
-                  {modules.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      Módulo {m.order_index} — {m.title_pt}
-                    </option>
-                  ))}
-                </select>
+          {/* ABA ADMIN 1: PAINEL DE ADMINISTRAÇÃO DE USUÁRIOS */}
+          {adminTab === 'users' && (
+            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#C5C29F]/70 shadow-md space-y-6">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-[#C5C29F]/40 pb-4">
+                <div>
+                  <h3 className="font-bold text-base text-[#3F3E20]">Usuários Cadastrados na Plataforma</h3>
+                  <p className="text-xs text-[#3F3E20]/70">
+                    Todo novo cadastro inicia como <strong>Estudante</strong>. Altere o perfil abaixo para promover a{' '}
+                    <strong>Professor RV</strong> ou <strong>Administrador</strong>.
+                  </p>
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-[#3F3E20]/50 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Buscar nome, e-mail ou base..."
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB] focus:outline-none focus:border-[#BE4A01]"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-[#3F3E20] mb-1">Ordem da Aula</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={newLessonForm.order_index}
-                  onChange={(e) => setNewLessonForm({ ...newLessonForm, order_index: e.target.value })}
-                  className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-                />
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#C5C29F]/50 text-[11px] uppercase tracking-wider text-[#3F3E20]/70">
+                      <th className="py-3 px-3">Missionário / Usuário</th>
+                      <th className="py-3 px-3">Base JOCUM</th>
+                      <th className="py-3 px-3">Perfil Atual</th>
+                      <th className="py-3 px-3 text-right">Definir Nível de Acesso</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#C5C29F]/30 text-xs">
+                    {filteredUsers.map((user) => (
+                      <tr key={user.id} className="hover:bg-[#F6F5EB]/70 transition">
+                        <td className="py-3.5 px-3">
+                          <p className="font-bold text-[#3F3E20]">{user.full_name}</p>
+                          <p className="text-[11px] text-[#3F3E20]/60">{user.email}</p>
+                        </td>
+                        <td className="py-3.5 px-3 text-[#3F3E20]/80">{user.ywam_base || '—'}</td>
+                        <td className="py-3.5 px-3">
+                          <span
+                            className={`inline-block px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase ${
+                              user.role === 'admin'
+                                ? 'bg-[#3F3E20] text-[#F6F5EB]'
+                                : user.role === 'teacher'
+                                ? 'bg-[#BE4A01] text-white'
+                                : 'bg-[#89AAA3]/30 text-[#3F3E20]'
+                            }`}
+                          >
+                            {getRoleLabel(user.role)}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-3 text-right">
+                          <select
+                            value={user.role}
+                            onChange={(e) => handleUpdateUserRole(user.id, e.target.value)}
+                            className="p-2 text-xs font-bold rounded-xl border border-[#C5C29F] bg-white text-[#3F3E20] focus:outline-none focus:border-[#BE4A01]"
+                          >
+                            <option value="student">Estudante</option>
+                            <option value="teacher">Professor RV</option>
+                            <option value="admin">Administrador</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
+          )}
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-[#3F3E20] mb-1">Título da Aula (Português) *</label>
-                <input
-                  type="text"
-                  required
-                  value={newLessonForm.title_pt}
-                  onChange={(e) => setNewLessonForm({ ...newLessonForm, title_pt: e.target.value })}
-                  placeholder="Ex: Aula 02: Gravando no Aplicativo RV"
-                  className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#3F3E20] mb-1">Título da Aula (Inglês)</label>
-                <input
-                  type="text"
-                  value={newLessonForm.title_en}
-                  onChange={(e) => setNewLessonForm({ ...newLessonForm, title_en: e.target.value })}
-                  placeholder="Ex: Lesson 02: Recording in RV App"
-                  className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-                />
-              </div>
-            </div>
-
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-[#3F3E20] mb-1">
-                  Link ou ID do Vídeo (YouTube Não Listado)
-                </label>
-                <input
-                  type="text"
-                  value={newLessonForm.bunny_video_id}
-                  onChange={(e) => setNewLessonForm({ ...newLessonForm, bunny_video_id: e.target.value })}
-                  placeholder="Ex: https://youtu.be/SeuCodigoAqui"
-                  className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#3F3E20] mb-1">
-                  URL Áudio MP3 Offline (Supabase Storage)
-                </label>
-                <input
-                  type="text"
-                  value={newLessonForm.offline_audio_mp3_url}
-                  onChange={(e) => setNewLessonForm({ ...newLessonForm, offline_audio_mp3_url: e.target.value })}
-                  placeholder="https://...supabase.co/storage/v1/object/..."
-                  className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#3F3E20] mb-1">Resumo da Aula (PT)</label>
-              <textarea
-                rows={2}
-                value={newLessonForm.summary_pt}
-                onChange={(e) => setNewLessonForm({ ...newLessonForm, summary_pt: e.target.value })}
-                className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#3F3E20] mb-1">Dinâmica Prática da Aula (PT)</label>
-              <textarea
-                rows={2}
-                value={newLessonForm.practical_dynamic_pt}
-                onChange={(e) => setNewLessonForm({ ...newLessonForm, practical_dynamic_pt: e.target.value })}
-                placeholder="Descreva o exercício prático que o missionário deve realizar ao final desta aula..."
-                className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-3.5 bg-[#BE4A01] hover:bg-[#9E3B00] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center space-x-2 shadow-md transition"
+          {/* ABA ADMIN 2: CADASTRAR NOVA AULA NA TRILHA */}
+          {adminTab === 'lessons' && (
+            <form
+              onSubmit={handleCreateLesson}
+              className="bg-white p-8 rounded-2xl border border-[#C5C29F]/70 shadow-md space-y-5"
             >
-              <Plus className="w-4 h-4" />
-              <span>Publicar Aula na Plataforma</span>
-            </button>
-          </form>
+              <div className="grid sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-[#3F3E20] mb-1">Módulo da Trilha</label>
+                  <select
+                    value={newLessonForm.module_id}
+                    onChange={(e) => setNewLessonForm({ ...newLessonForm, module_id: e.target.value })}
+                    className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
+                  >
+                    {modules.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        Módulo {m.order_index} — {m.title_pt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#3F3E20] mb-1">Ordem da Aula</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={newLessonForm.order_index}
+                    onChange={(e) => setNewLessonForm({ ...newLessonForm, order_index: e.target.value })}
+                    className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#3F3E20] mb-1">Título da Aula (Português) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newLessonForm.title_pt}
+                    onChange={(e) => setNewLessonForm({ ...newLessonForm, title_pt: e.target.value })}
+                    placeholder="Ex: Aula 02: Gravando no Aplicativo RV"
+                    className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#3F3E20] mb-1">Título da Aula (Inglês)</label>
+                  <input
+                    type="text"
+                    value={newLessonForm.title_en}
+                    onChange={(e) => setNewLessonForm({ ...newLessonForm, title_en: e.target.value })}
+                    placeholder="Ex: Lesson 02: Recording in RV App"
+                    className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#3F3E20] mb-1">
+                    Link ou ID do Vídeo (YouTube Não Listado)
+                  </label>
+                  <input
+                    type="text"
+                    value={newLessonForm.bunny_video_id}
+                    onChange={(e) => setNewLessonForm({ ...newLessonForm, bunny_video_id: e.target.value })}
+                    placeholder="Ex: https://youtu.be/SeuCodigoAqui"
+                    className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#3F3E20] mb-1">
+                    URL Áudio MP3 Offline (Supabase Storage)
+                  </label>
+                  <input
+                    type="text"
+                    value={newLessonForm.offline_audio_mp3_url}
+                    onChange={(e) => setNewLessonForm({ ...newLessonForm, offline_audio_mp3_url: e.target.value })}
+                    placeholder="https://...supabase.co/storage/v1/object/..."
+                    className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#3F3E20] mb-1">Resumo da Aula (PT)</label>
+                <textarea
+                  rows={2}
+                  value={newLessonForm.summary_pt}
+                  onChange={(e) => setNewLessonForm({ ...newLessonForm, summary_pt: e.target.value })}
+                  className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#3F3E20] mb-1">Dinâmica Prática da Aula (PT)</label>
+                <textarea
+                  rows={2}
+                  value={newLessonForm.practical_dynamic_pt}
+                  onChange={(e) => setNewLessonForm({ ...newLessonForm, practical_dynamic_pt: e.target.value })}
+                  placeholder="Descreva o exercício prático que o missionário deve realizar ao final desta aula..."
+                  className="w-full p-3 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3.5 bg-[#BE4A01] hover:bg-[#9E3B00] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center space-x-2 shadow-md transition"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Publicar Aula na Plataforma</span>
+              </button>
+            </form>
+          )}
         </div>
       )}
 

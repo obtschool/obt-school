@@ -35,12 +35,31 @@ import {
 // ============================================================================
 // 👇 COLE SUAS CREDENCIAIS DO SUPABASE AQUI (Project Settings > API) 👇
 // ============================================================================
-const SUPABASE_URL = 'COLE_SUA_PROJECT_URL_AQUI';
-const SUPABASE_ANON_KEY = 'COLE_SUA_ANON_PUBLIC_KEY_AQUI';
+const SUPABASE_URL = 'https://buccswnrmghajttvwtro.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_hBC-cj5NFsF3CikfkTSqZA_ENFedRgs';
 // ============================================================================
 
-const ENV_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SUPABASE_URL) || 'https://buccswnrmghajttvwtro.supabase.co';
-const ENV_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SUPABASE_ANON_KEY) || 'sb_publishable_hBC-cj5NFsF3CikfkTSqZA_ENFedRgs';
+const getEnvVar = (key) => {
+  try {
+    if (typeof process !== 'undefined' && process.env && process.env[key]) {
+      return process.env[key];
+    }
+  } catch {
+    // Ignora caso process não exista no navegador
+  }
+  try {
+    const metaEnv = new Function('return import.meta.env')();
+    if (metaEnv && metaEnv[key]) {
+      return metaEnv[key];
+    }
+  } catch {
+    // Ignora em ambientes de compilação que não usam ES Modules nativos
+  }
+  return '';
+};
+
+const ENV_URL = getEnvVar('VITE_SUPABASE_URL');
+const ENV_KEY = getEnvVar('VITE_SUPABASE_ANON_KEY');
 
 const DEFAULT_SB_URL =
   SUPABASE_URL && SUPABASE_URL !== 'COLE_SUA_PROJECT_URL_AQUI' && SUPABASE_URL.startsWith('http')
@@ -460,10 +479,20 @@ export default function App() {
   const [isConnectedLive, setIsConnectedLive] = useState(false);
 
   // Estados de Autenticação & Perfil (Primeiro acesso sempre inicia deslogado -> cadastro como 'student')
-  const [sessionToken, setSessionToken] = useState(() => localStorage.getItem('rv_token') || '');
+  const [sessionToken, setSessionToken] = useState(() => {
+    try {
+      return localStorage.getItem('rv_token') || '';
+    } catch {
+      return '';
+    }
+  });
   const [currentUser, setCurrentUser] = useState(() => {
-    const saved = localStorage.getItem('rv_user');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = localStorage.getItem('rv_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
@@ -593,6 +622,26 @@ export default function App() {
               if (profData?.[0]) {
                 setCurrentUser(profData[0]);
                 localStorage.setItem('rv_user', JSON.stringify(profData[0]));
+              } else {
+                // Auto-recupera o registro na tabela profiles caso tenha sido removido manualmente
+                const createRes = await fetch(`${cleanUrl}/rest/v1/profiles`, {
+                  method: 'POST',
+                  headers: { ...headers, Prefer: 'return=representation' },
+                  body: JSON.stringify({
+                    id: authUser.id,
+                    full_name: authUser.user_metadata?.full_name || authUser.email.split('@')[0],
+                    email: authUser.email,
+                    role: 'student',
+                    preferred_language: lang
+                  })
+                });
+                if (createRes.ok) {
+                  const created = await createRes.json();
+                  if (created?.[0]) {
+                    setCurrentUser(created[0]);
+                    localStorage.setItem('rv_user', JSON.stringify(created[0]));
+                  }
+                }
               }
             }
           }
@@ -789,19 +838,36 @@ export default function App() {
         setSessionToken(data.access_token);
         localStorage.setItem('rv_token', data.access_token);
 
-        const profRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${data.user.id}&select=*`, {
-          headers: {
-            apikey: sbKey,
-            Authorization: `Bearer ${data.access_token}`
-          }
-        });
-        const profData = await profRes.json();
-        const profile = profData?.[0] || {
-          id: data.user.id,
-          full_name: authForm.full_name || data.user.email,
-          email: data.user.email,
-          role: 'student'
+        const authHeaders = {
+          apikey: sbKey,
+          Authorization: `Bearer ${data.access_token}`,
+          'Content-Type': 'application/json'
         };
+
+        const profRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${data.user.id}&select=*`, {
+          headers: authHeaders
+        });
+        const profData = profRes.ok ? await profRes.json() : [];
+        let profile = profData?.[0];
+
+        // Se o usuário existe no Auth mas não na tabela profiles, cria o registro agora
+        if (!profile) {
+          const fallbackProfile = {
+            id: data.user.id,
+            full_name: authForm.full_name || data.user.user_metadata?.full_name || data.user.email.split('@')[0],
+            email: data.user.email,
+            ywam_base: authForm.ywam_base || data.user.user_metadata?.ywam_base || '',
+            role: 'student',
+            preferred_language: lang
+          };
+          const insertRes = await fetch(`${cleanUrl}/rest/v1/profiles`, {
+            method: 'POST',
+            headers: { ...authHeaders, Prefer: 'return=representation' },
+            body: JSON.stringify(fallbackProfile)
+          });
+          const inserted = insertRes.ok ? await insertRes.json() : [];
+          profile = inserted?.[0] || fallbackProfile;
+        }
 
         setCurrentUser(profile);
         localStorage.setItem('rv_user', JSON.stringify(profile));
@@ -1819,7 +1885,7 @@ export default function App() {
 
                   <button
                     onClick={() => {
-                      if (!completedLessons.includes(currentLesson.id)) {
+                      if (currentLesson?.id && !completedLessons.includes(currentLesson.id)) {
                         setCompletedLessons([...completedLessons, currentLesson.id]);
                         notify(lang === 'pt' ? 'Aula marcada como concluída!' : 'Lesson marked as completed!');
                       }
@@ -1967,7 +2033,7 @@ export default function App() {
                       </p>
                       <button
                         onClick={() => {
-                          if (!completedDynamics.includes(currentLesson.id)) {
+                          if (currentLesson?.id && !completedDynamics.includes(currentLesson.id)) {
                             setCompletedDynamics([...completedDynamics, currentLesson.id]);
                             notify('Dinâmica prática registrada no seu progresso!');
                           }

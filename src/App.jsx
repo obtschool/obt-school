@@ -21,7 +21,6 @@ import {
   QrCode,
   CreditCard,
   MessageCircle,
-  Database,
   Plus,
   ShieldCheck,
   ChevronDown,
@@ -423,10 +422,9 @@ export default function App() {
   const [activeView, setActiveView] = useState('landing'); // 'landing' | 'lms' | 'admin'
   const [toast, setToast] = useState(null);
 
-  // Estados de Configuração do Supabase (Usa as credenciais coladas no topo ou via modal)
-  const [sbUrl, setSbUrl] = useState(() => localStorage.getItem('rv_sb_url') || DEFAULT_SB_URL);
-  const [sbKey, setSbKey] = useState(() => localStorage.getItem('rv_sb_key') || DEFAULT_SB_KEY);
-  const [showConfigModal, setShowConfigModal] = useState(false);
+  // Credenciais do Supabase configuradas diretamente no código
+  const sbUrl = DEFAULT_SB_URL;
+  const sbKey = DEFAULT_SB_KEY;
   const [isConnectedLive, setIsConnectedLive] = useState(false);
 
   // Estados de Autenticação & Perfil (RBAC: 'student' | 'teacher' | 'admin')
@@ -576,16 +574,6 @@ export default function App() {
       fetchSupabaseData(sbUrl, sbKey, sessionToken);
     }
   }, [sbUrl, sbKey, sessionToken]);
-
-  // Salvar Chaves do Supabase
-  const handleSaveSupabaseConfig = (e) => {
-    e.preventDefault();
-    localStorage.setItem('rv_sb_url', sbUrl.trim());
-    localStorage.setItem('rv_sb_key', sbKey.trim());
-    setShowConfigModal(false);
-    fetchSupabaseData(sbUrl.trim(), sbKey.trim(), sessionToken);
-    notify(lang === 'pt' ? 'Conexão com Supabase salva e sincronizada!' : 'Supabase connection saved & synced!');
-  };
 
   // Login ou Cadastro Real no Supabase Auth
   const handleAuthSubmit = async (e) => {
@@ -913,15 +901,6 @@ export default function App() {
           >
             Ready Vessels Online
           </span>
-
-          {/* Botão para conectar chaves reais do Supabase */}
-          <button
-            onClick={() => setShowConfigModal(true)}
-            className="bg-[#0A0703]/40 hover:bg-[#0A0703]/70 text-[#C5C29F] hover:text-white px-2.5 py-1 rounded-md border border-[#C5C29F]/30 flex items-center space-x-1.5 transition"
-          >
-            <Database className="w-3.5 h-3.5 text-[#BE4A01]" />
-            <span>{isConnectedLive ? 'Supabase Conectado' : 'Conectar Supabase'}</span>
-          </button>
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
@@ -2043,60 +2022,7 @@ export default function App() {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL 1: CONECTAR CHAVES DO SUPABASE (URL & ANON KEY)                 */}
-      {/* ===================================================================== */}
-      {showConfigModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 border border-[#C5C29F] shadow-2xl">
-            <div className="flex justify-between items-center border-b border-[#C5C29F]/40 pb-3">
-              <h3 className="font-bold text-sm text-[#3F3E20] flex items-center space-x-2">
-                <Database className="w-4 h-4 text-[#BE4A01]" />
-                <span>Conectar Banco Supabase</span>
-              </h3>
-              <button onClick={() => setShowConfigModal(false)} className="text-[#3F3E20]/60 hover:text-[#3F3E20]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-[#3F3E20]/75 leading-relaxed">
-              No painel do seu projeto no Supabase, acesse <strong>Project Settings &gt; API</strong> e cole abaixo a{' '}
-              <strong>Project URL</strong> e a chave <strong>anon public</strong>:
-            </p>
-            <form onSubmit={handleSaveSupabaseConfig} className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-bold text-[#3F3E20] mb-1">Project URL</label>
-                <input
-                  type="url"
-                  required
-                  value={sbUrl}
-                  onChange={(e) => setSbUrl(e.target.value)}
-                  placeholder="https://xxxxxxxxxxxx.supabase.co"
-                  className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-[#3F3E20] mb-1">Anon Public Key</label>
-                <input
-                  type="text"
-                  required
-                  value={sbKey}
-                  onChange={(e) => setSbKey(e.target.value)}
-                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                  className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-[#F6F5EB]"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-3 bg-[#BE4A01] hover:bg-[#9E3B00] text-white rounded-xl text-xs font-bold uppercase tracking-wider"
-              >
-                Salvar e Conectar
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* MODAL 2: LOGIN & CADASTRO DE MISSIONÁRIOS (SUPABASE AUTH)             */}
+      {/* MODAL DE LOGIN & CADASTRO DE MISSIONÁRIOS (SUPABASE AUTH)             */}
       {/* ===================================================================== */}
       {showAuthModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">

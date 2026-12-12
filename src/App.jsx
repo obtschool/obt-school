@@ -624,6 +624,15 @@ export default function App() {
         if (userRes.ok) {
           const authUser = await userRes.json();
           if (authUser?.id) {
+            const fallbackUser = {
+              id: authUser.id,
+              full_name: authUser.user_metadata?.full_name || authUser.email.split('@')[0],
+              email: authUser.email,
+              ywam_base: authUser.user_metadata?.ywam_base || '',
+              role: 'student',
+              preferred_language: lang
+            };
+
             const profRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${authUser.id}&select=*`, { headers });
             if (profRes.ok) {
               const profData = await profRes.json();
@@ -635,22 +644,27 @@ export default function App() {
                 const createRes = await fetch(`${cleanUrl}/rest/v1/profiles`, {
                   method: 'POST',
                   headers: { ...headers, Prefer: 'return=representation' },
-                  body: JSON.stringify({
-                    id: authUser.id,
-                    full_name: authUser.user_metadata?.full_name || authUser.email.split('@')[0],
-                    email: authUser.email,
-                    role: 'student',
-                    preferred_language: lang
-                  })
+                  body: JSON.stringify(fallbackUser)
                 });
                 if (createRes.ok) {
                   const created = await createRes.json();
-                  if (created?.[0]) {
-                    setCurrentUser(created[0]);
-                    localStorage.setItem('rv_user', JSON.stringify(created[0]));
-                  }
+                  const resolved = created?.[0] || fallbackUser;
+                  setCurrentUser(resolved);
+                  localStorage.setItem('rv_user', JSON.stringify(resolved));
+                } else {
+                  setCurrentUser(fallbackUser);
+                  localStorage.setItem('rv_user', JSON.stringify(fallbackUser));
                 }
               }
+            } else {
+              const errDetail = await profRes.json().catch(() => ({}));
+              console.error('Erro Supabase profiles:', profRes.status, errDetail);
+              setCurrentUser(fallbackUser);
+              localStorage.setItem('rv_user', JSON.stringify(fallbackUser));
+              notify(
+                `Aviso ao ler tabela profiles (${profRes.status}): ${errDetail.message || 'verifique permissões RLS'}`,
+                'error'
+              );
             }
           }
         }
@@ -890,38 +904,48 @@ export default function App() {
         const profRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${data.user.id}&select=*`, {
           headers: authHeaders
         });
-        if (!profRes.ok) {
-          throw new Error('Não foi possível ler seu perfil no Supabase. Verifique se o SQL principal foi executado.');
-        }
-        const profData = await profRes.json();
-        let profile = profData?.[0];
 
-        // Se o usuário existe no Auth mas não na tabela profiles, cria o registro agora
-        if (!profile) {
-          const fallbackProfile = {
-            id: data.user.id,
-            full_name: authForm.full_name || data.user.user_metadata?.full_name || data.user.email.split('@')[0],
-            email: data.user.email,
-            ywam_base: authForm.ywam_base || data.user.user_metadata?.ywam_base || '',
-            role: 'student',
-            preferred_language: lang
-          };
-          const insertRes = await fetch(`${cleanUrl}/rest/v1/profiles`, {
-            method: 'POST',
-            headers: { ...authHeaders, Prefer: 'return=representation' },
-            body: JSON.stringify(fallbackProfile)
-          });
-          if (insertRes.ok) {
-            const inserted = await insertRes.json();
-            profile = inserted?.[0] || fallbackProfile;
-          } else {
-            // Caso o gatilho do banco já tenha criado a linha simultaneamente, busca novamente
-            const retryRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${data.user.id}&select=*`, {
-              headers: authHeaders
+        const fallbackProfile = {
+          id: data.user.id,
+          full_name: authForm.full_name || data.user.user_metadata?.full_name || data.user.email.split('@')[0],
+          email: data.user.email,
+          ywam_base: authForm.ywam_base || data.user.user_metadata?.ywam_base || '',
+          role: 'student',
+          preferred_language: lang
+        };
+
+        let profile = null;
+        if (profRes.ok) {
+          const profData = await profRes.json();
+          profile = profData?.[0];
+
+          // Se o usuário existe no Auth mas não na tabela profiles, cria o registro agora
+          if (!profile) {
+            const insertRes = await fetch(`${cleanUrl}/rest/v1/profiles`, {
+              method: 'POST',
+              headers: { ...authHeaders, Prefer: 'return=representation' },
+              body: JSON.stringify(fallbackProfile)
             });
-            const retryData = retryRes.ok ? await retryRes.json() : [];
-            profile = retryData?.[0] || fallbackProfile;
+            if (insertRes.ok) {
+              const inserted = await insertRes.json();
+              profile = inserted?.[0] || fallbackProfile;
+            } else {
+              // Caso o gatilho do banco já tenha criado a linha simultaneamente, busca novamente
+              const retryRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${data.user.id}&select=*`, {
+                headers: authHeaders
+              });
+              const retryData = retryRes.ok ? await retryRes.json() : [];
+              profile = retryData?.[0] || fallbackProfile;
+            }
           }
+        } else {
+          const errDetail = await profRes.json().catch(() => ({}));
+          console.error('Erro ao consultar profiles:', profRes.status, errDetail);
+          profile = fallbackProfile;
+          notify(
+            `Aviso Supabase (${profRes.status}): ${errDetail.message || 'Tabela profiles inacessível'}`,
+            'error'
+          );
         }
 
         setCurrentUser(profile);
@@ -1766,6 +1790,24 @@ export default function App() {
       {/* ===================================================================== */}
       {/* VISÃO 2: PORTAL LMS (SALA DE AULA DO MISSIONÁRIO LOGADO)              */}
       {/* ===================================================================== */}
+      {activeView === 'lms' && !currentUser && (
+        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full border-4 border-[#C5C29F] border-t-[#BE4A01] animate-spin" />
+          <p className="text-sm font-bold text-[#3F3E20]">
+            {lang === 'pt' ? 'Carregando sua sala de aula Ready Vessels...' : 'Loading your Ready Vessels classroom...'}
+          </p>
+          <button
+            onClick={() => {
+              setActiveView('landing');
+              setShowAuthModal(true);
+            }}
+            className="text-xs font-bold text-[#BE4A01] hover:underline"
+          >
+            {lang === 'pt' ? 'Voltar para o login' : 'Back to sign in'}
+          </button>
+        </div>
+      )}
+
       {activeView === 'lms' && currentUser && (
         <div className="flex-1 flex flex-col">
           {/* Header do Portal LMS */}

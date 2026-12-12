@@ -39,8 +39,18 @@ const SUPABASE_URL = 'COLE_SUA_PROJECT_URL_AQUI';
 const SUPABASE_ANON_KEY = 'COLE_SUA_ANON_PUBLIC_KEY_AQUI';
 // ============================================================================
 
-const DEFAULT_SB_URL = SUPABASE_URL.startsWith('http') ? SUPABASE_URL : '';
-const DEFAULT_SB_KEY = SUPABASE_ANON_KEY.startsWith('eyJ') ? SUPABASE_ANON_KEY : '';
+const ENV_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SUPABASE_URL) || 'https://buccswnrmghajttvwtro.supabase.co';
+const ENV_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SUPABASE_ANON_KEY) || 'sb_publishable_hBC-cj5NFsF3CikfkTSqZA_ENFedRgs';
+
+const DEFAULT_SB_URL =
+  SUPABASE_URL && SUPABASE_URL !== 'COLE_SUA_PROJECT_URL_AQUI' && SUPABASE_URL.startsWith('http')
+    ? SUPABASE_URL.trim()
+    : ENV_URL.trim();
+
+const DEFAULT_SB_KEY =
+  SUPABASE_ANON_KEY && SUPABASE_ANON_KEY !== 'COLE_SUA_ANON_PUBLIC_KEY_AQUI'
+    ? SUPABASE_ANON_KEY.trim()
+    : ENV_KEY.trim();
 
 /**
  * ============================================================================
@@ -559,19 +569,35 @@ export default function App() {
     };
 
     try {
-      // 1. Buscar os 10 Módulos reais cadastrados no Supabase
+      // 1. Buscar Módulos públicos (Vitrine dos 10 Módulos)
       const modRes = await fetch(`${cleanUrl}/rest/v1/modules?select=*&order=order_index.asc`, { headers });
       if (modRes.ok) {
         const modData = await modRes.json();
         if (modData && modData.length > 0) {
           setModules(modData);
-          setSelectedModuleId(modData[0].id);
-          setIsConnectedLive(true);
+          setSelectedModuleId((prev) => (prev === 'm1' ? modData[0].id : prev));
+          setNewLessonForm((prev) => (prev.module_id === 'm1' ? { ...prev, module_id: modData[0].id } : prev));
         }
+        setIsConnectedLive(true);
       }
 
-      // 2. Buscar Aulas (caso usuário esteja autenticado)
+      // 2. Buscar Aulas e sincronizar o perfil atualizado do usuário logado
       if (token) {
+        const userRes = await fetch(`${cleanUrl}/auth/v1/user`, { headers });
+        if (userRes.ok) {
+          const authUser = await userRes.json();
+          if (authUser?.id) {
+            const profRes = await fetch(`${cleanUrl}/rest/v1/profiles?id=eq.${authUser.id}&select=*`, { headers });
+            if (profRes.ok) {
+              const profData = await profRes.json();
+              if (profData?.[0]) {
+                setCurrentUser(profData[0]);
+                localStorage.setItem('rv_user', JSON.stringify(profData[0]));
+              }
+            }
+          }
+        }
+
         const lesRes = await fetch(
           `${cleanUrl}/rest/v1/lessons?select=*,lesson_materials(*)&order=order_index.asc`,
           { headers }
@@ -625,6 +651,12 @@ export default function App() {
 
   useEffect(() => {
     if (sbUrl && sbKey) {
+      if (currentUser?.id?.startsWith('demo-')) {
+        localStorage.removeItem('rv_user');
+        localStorage.removeItem('rv_token');
+        setCurrentUser(null);
+        setSessionToken('');
+      }
       fetchSupabaseData(sbUrl, sbKey, sessionToken);
     }
   }, [sbUrl, sbKey, sessionToken]);
@@ -706,22 +738,11 @@ export default function App() {
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     if (!sbUrl || !sbKey) {
-      const studentUser = {
-        id: `demo-${Date.now()}`,
-        full_name: authForm.full_name || authForm.email.split('@')[0] || 'Missionário JOCUM',
-        email: authForm.email,
-        ywam_base: authForm.ywam_base || 'Base JOCUM',
-        role: 'student'
-      };
-      setCurrentUser(studentUser);
-      localStorage.setItem('rv_user', JSON.stringify(studentUser));
-      setUsersList((prev) => [studentUser, ...prev]);
-      setShowAuthModal(false);
-      setActiveView('lms');
       notify(
         lang === 'pt'
-          ? `Bem-vindo(a), ${studentUser.full_name}! Acesso liberado como Estudante.`
-          : `Welcome, ${studentUser.full_name}! Logged in as Student.`
+          ? 'Configure SUPABASE_URL e SUPABASE_ANON_KEY nas linhas 38-39 do App.jsx antes de entrar.'
+          : 'Configure SUPABASE_URL and SUPABASE_ANON_KEY in App.jsx (lines 38-39) before signing in.',
+        'error'
       );
       return;
     }

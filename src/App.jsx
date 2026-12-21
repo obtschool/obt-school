@@ -665,5 +665,4 @@ import AdminDonationsTab from './components/AdminDonationsTab';
               lang={lang}
               notify={notify}
             />
-          )}
 // ... existing code ...

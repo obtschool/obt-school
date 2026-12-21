@@ -306,6 +306,579 @@ const formatDateShort = (iso, lang = 'pt') => {
 };
 
 // ============================================================================
+// HELPERS DO RELATÓRIO DE OFERTAS E GERADOR NATIVO DE PDF (PDF 1.4 / SEM CDN)
+// ============================================================================
+const MONTH_OPTIONS = [
+  { value: '1', label: 'Janeiro' },
+  { value: '2', label: 'Fevereiro' },
+  { value: '3', label: 'Março' },
+  { value: '4', label: 'Abril' },
+  { value: '5', label: 'Maio' },
+  { value: '6', label: 'Junho' },
+  { value: '7', label: 'Julho' },
+  { value: '8', label: 'Agosto' },
+  { value: '9', label: 'Setembro' },
+  { value: '10', label: 'Outubro' },
+  { value: '11', label: 'Novembro' },
+  { value: '12', label: 'Dezembro' }
+];
+
+const DONATION_SORT_OPTIONS = [
+  { value: 'date_desc', label: 'Data: Mais recentes' },
+  { value: 'date_asc', label: 'Data: Mais antigas' },
+  { value: 'amount_desc', label: 'Valor: Maior primeiro' },
+  { value: 'amount_asc', label: 'Valor: Menor primeiro' },
+  { value: 'name_asc', label: 'Apoiador: A–Z' },
+  { value: 'name_desc', label: 'Apoiador: Z–A' },
+  { value: 'status_pending', label: 'Status: Pendentes primeiro' },
+  { value: 'status_confirmed', label: 'Status: Confirmadas primeiro' }
+];
+
+const isDonationConfirmed = (donation) => Boolean(donation?.is_confirmed);
+
+const getDonationPaymentLabel = (method = '') => {
+  const lower = String(method || '').toLowerCase();
+  if (lower === 'pix') return 'PIX';
+  if (lower === 'card' || lower === 'cartao') return 'Cartão / Global';
+  return method ? String(method).toUpperCase() : 'PIX';
+};
+
+// Extrai ano/mês no fuso local para coincidir exatamente com a data exibida na tabela
+const getDonationDateParts = (iso) => {
+  if (!iso) return { year: null, month: null, timestamp: 0 };
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
+    return { year: null, month: null, timestamp: 0 };
+  }
+  return {
+    year: parsed.getFullYear(),
+    month: parsed.getMonth() + 1,
+    timestamp: parsed.getTime()
+  };
+};
+
+const formatDateCompact = (iso) => {
+  if (!iso) return '—';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  const dd = String(parsed.getDate()).padStart(2, '0');
+  const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+  const yyyy = parsed.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+};
+
+const formatDateTimeBR = (date = new Date()) => {
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mi = String(date.getMinutes()).padStart(2, '0');
+  return `${dd}/${mm}/${yyyy} às ${hh}:${mi}`;
+};
+
+// Mapeia texto Unicode para bytes WinAnsiEncoding (suporta acentos do português no PDF)
+const WIN_ANSI_SPECIAL_MAP = {
+  0x00a0: 0x20, // Espaço inseparável (gerado pelo Intl.NumberFormat BRL)
+  0x202f: 0x20, // Espaço estreito inseparável
+  0x20ac: 0x80, // €
+  0x201a: 0x82, // ‚
+  0x201e: 0x84, // „
+  0x2026: 0x85, // …
+  0x2018: 0x91, // ‘
+  0x2019: 0x92, // ’
+  0x201c: 0x93, // “
+  0x201d: 0x94, // ”
+  0x2022: 0x95, // •
+  0x2013: 0x96, // –
+  0x2014: 0x97 // —
+};
+
+const toWinAnsiBytes = (str = '') => {
+  const bytes = [];
+  const text = String(str ?? '');
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (WIN_ANSI_SPECIAL_MAP[code] !== undefined) {
+      bytes.push(WIN_ANSI_SPECIAL_MAP[code]);
+    } else if (code === 0x0a || code === 0x0d || code === 0x09) {
+      bytes.push(code);
+    } else if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) {
+      bytes.push(code);
+    } else {
+      bytes.push(0x3f); // '?' para símbolos não suportados por WinAnsi
+    }
+  }
+  return new Uint8Array(bytes);
+};
+
+const escapePdfLiteral = (str = '') =>
+  String(str ?? '')
+    .replace(/[\u00A0\u202F\r\n\t]+/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+
+// Estimativa proporcional de largura de glifo para Helvetica / Helvetica-Bold
+const estimatePdfTextWidth = (str = '', fontSize = 8, isBold = false) => {
+  const text = String(str ?? '').replace(/[\u00A0\u202F]/g, ' ');
+  let units = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if ('ilIj.,:;!|\'`'.includes(ch)) units += 0.27;
+    else if (ch === ' ') units += 0.28;
+    else if ('tfr()[]'.includes(ch)) units += 0.34;
+    else if ('MWm'.includes(ch)) units += 0.85;
+    else if (ch === '@') units += 0.98;
+    else if ('wOQGCD%'.includes(ch)) units += 0.78;
+    else if (ch >= 'A' && ch <= 'Z') units += 0.68;
+    else if (ch >= '0' && ch <= '9' || ch === '$') units += 0.56;
+    else if (ch === '—') units += 1.0;
+    else units += 0.52;
+  }
+  return units * fontSize * (isBold ? 1.06 : 1);
+};
+
+const truncatePdfText = (str = '', maxWidth = 100, fontSize = 8, isBold = false) => {
+  const clean = String(str ?? '').replace(/[\u00A0\u202F\r\n\t]+/g, ' ').trim();
+  if (!clean) return '—';
+  if (estimatePdfTextWidth(clean, fontSize, isBold) <= maxWidth) return clean;
+  let out = clean;
+  while (out.length > 1 && estimatePdfTextWidth(`${out}...`, fontSize, isBold) > maxWidth) {
+    out = out.slice(0, -1);
+  }
+  return `${out.trimEnd()}...`;
+};
+
+const generateDonationsReportPdf = ({
+  donations = [],
+  periodLabel = 'Todos os períodos',
+  statusLabel = 'Todas',
+  sortLabel = 'Data: Mais recentes',
+  searchTerm = '',
+  summary = {
+    confirmedTotal: 0,
+    confirmedCount: 0,
+    pendingTotal: 0,
+    pendingCount: 0,
+    totalCount: 0
+  },
+  fileName = 'relatorio-ofertas-obt.pdf'
+}) => {
+  const PAGE_W = 595.28; // A4 portrait
+  const PAGE_H = 841.89;
+  const MARGIN_X = 36;
+  const CONTENT_W = PAGE_W - MARGIN_X * 2;
+  const FOOTER_RESERVED_Y = 58;
+
+  const fmtColor = (hex) => {
+    const clean = hex.replace('#', '');
+    const r = (parseInt(clean.slice(0, 2), 16) / 255).toFixed(3);
+    const g = (parseInt(clean.slice(2, 4), 16) / 255).toFixed(3);
+    const b = (parseInt(clean.slice(4, 6), 16) / 255).toFixed(3);
+    return `${r} ${g} ${b}`;
+  };
+
+  const COLORS = {
+    verde: fmtColor('#3F3E20'),
+    telha: fmtColor('#BE4A01'),
+    branco: fmtColor('#F6F5EB'),
+    areia: fmtColor('#C5C29F'),
+    verdeClaro: fmtColor('#777D45'),
+    white: '1 1 1',
+    ink: fmtColor('#0A0703'),
+    muted: fmtColor('#5B5A47'),
+    emeraldBg: fmtColor('#D1FAE5'),
+    emeraldText: fmtColor('#065F46'),
+    amberBg: fmtColor('#FEF3C7'),
+    amberText: fmtColor('#92400E')
+  };
+
+  const drawRect = (cmds, x, y, w, h, fillColor, strokeColor = null, lineWidth = 0.6) => {
+    if (fillColor) cmds.push(`${fillColor} rg`);
+    if (strokeColor) {
+      cmds.push(`${strokeColor} RG`);
+      cmds.push(`${lineWidth.toFixed(2)} w`);
+    }
+    const op = fillColor && strokeColor ? 'B' : fillColor ? 'f' : 'S';
+    cmds.push(`${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${op}`);
+  };
+
+  const drawLine = (cmds, x1, y1, x2, y2, strokeColor, lineWidth = 0.6) => {
+    cmds.push(`${strokeColor} RG`);
+    cmds.push(`${lineWidth.toFixed(2)} w`);
+    cmds.push(`${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
+  };
+
+  const drawText = (cmds, text, x, y, size = 8, fontKey = 'F1', color = COLORS.ink) => {
+    cmds.push(`${color} rg`);
+    cmds.push(`BT /${fontKey} ${size.toFixed(2)} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${escapePdfLiteral(text)}) Tj ET`);
+  };
+
+  const drawTextRight = (cmds, text, rightX, y, size = 8, fontKey = 'F1', color = COLORS.ink) => {
+    const w = estimatePdfTextWidth(text, size, fontKey === 'F2');
+    drawText(cmds, text, rightX - w, y, size, fontKey, color);
+  };
+
+  const drawTableHeader = (cmds, topY) => {
+    const h = 22;
+    drawRect(cmds, MARGIN_X, topY - h, CONTENT_W, h, COLORS.verde);
+    const textY = topY - 14;
+    drawText(cmds, 'APOIADOR', MARGIN_X + 8, textY, 7.2, 'F2', COLORS.white);
+    drawText(cmds, 'E-MAIL', MARGIN_X + 142, textY, 7.2, 'F2', COLORS.white);
+    drawText(cmds, 'DATA', MARGIN_X + 276, textY, 7.2, 'F2', COLORS.white);
+    drawText(cmds, 'MÉTODO', MARGIN_X + 336, textY, 7.2, 'F2', COLORS.white);
+    drawText(cmds, 'STATUS', MARGIN_X + 392, textY, 7.2, 'F2', COLORS.white);
+    drawTextRight(cmds, 'VALOR', MARGIN_X + CONTENT_W - 8, textY, 7.2, 'F2', COLORS.white);
+    return topY - h;
+  };
+
+  const emissionText = `Emitido em ${formatDateTimeBR(new Date())}`;
+  const pages = [];
+  let cmds = [];
+  let cursorY = PAGE_H;
+
+  // Página 1: Cabeçalho completo institucional
+  const headerH = 60;
+  const headerBottom = PAGE_H - 32 - headerH;
+  drawRect(cmds, MARGIN_X, headerBottom, CONTENT_W, headerH, COLORS.verde);
+  drawRect(cmds, MARGIN_X, headerBottom, CONTENT_W, 4, COLORS.telha);
+  drawText(cmds, 'OBT — ORAL BIBLICAL TRANSLATION (BY SHEMA)', MARGIN_X + 14, headerBottom + 41, 7.5, 'F2', COLORS.areia);
+  drawText(cmds, 'Relatório de Ofertas', MARGIN_X + 14, headerBottom + 19, 17, 'F2', COLORS.white);
+  drawTextRight(cmds, 'Painel Administrativo', MARGIN_X + CONTENT_W - 14, headerBottom + 40, 8, 'F2', COLORS.areia);
+  drawTextRight(cmds, emissionText, MARGIN_X + CONTENT_W - 14, headerBottom + 23, 7.5, 'F1', COLORS.branco);
+
+  // Faixa de filtros aplicados
+  const filterBarH = 22;
+  const filterBarBottom = headerBottom - 10 - filterBarH;
+  drawRect(cmds, MARGIN_X, filterBarBottom, CONTENT_W, filterBarH, COLORS.branco, COLORS.areia, 0.7);
+  const filterParts = [
+    `Período: ${periodLabel}`,
+    `Status: ${statusLabel}`,
+    `Ordem: ${sortLabel}`
+  ];
+  if (searchTerm) filterParts.push(`Busca: "${searchTerm}"`);
+  drawText(
+    cmds,
+    truncatePdfText(filterParts.join('  |  '), CONTENT_W - 18, 7.5, false),
+    MARGIN_X + 9,
+    filterBarBottom + 8,
+    7.5,
+    'F1',
+    COLORS.verde
+  );
+
+  // 3 Cards de Resumo (KPI)
+  const cardGap = 10;
+  const cardW = (CONTENT_W - cardGap * 2) / 3;
+  const cardH = 52;
+  const cardBottom = filterBarBottom - 12 - cardH;
+
+  // Card 1: Total Confirmado (Contabilizado)
+  drawRect(cmds, MARGIN_X, cardBottom, cardW, cardH, COLORS.emeraldBg, COLORS.verdeClaro, 0.7);
+  drawRect(cmds, MARGIN_X, cardBottom, 4, cardH, COLORS.verdeClaro);
+  drawText(cmds, 'TOTAL CONFIRMADO', MARGIN_X + 11, cardBottom + 38, 6.8, 'F2', COLORS.emeraldText);
+  drawText(
+    cmds,
+    truncatePdfText(formatCurrency(summary.confirmedTotal, 'BRL'), cardW - 16, 13, true),
+    MARGIN_X + 11,
+    cardBottom + 20,
+    13,
+    'F2',
+    COLORS.emeraldText
+  );
+  drawText(
+    cmds,
+    `${summary.confirmedCount} ${summary.confirmedCount === 1 ? 'oferta contabilizada' : 'ofertas contabilizadas'}`,
+    MARGIN_X + 11,
+    cardBottom + 7,
+    6.8,
+    'F1',
+    COLORS.emeraldText
+  );
+
+  // Card 2: Pendentes (Não contabilizadas)
+  const c2x = MARGIN_X + cardW + cardGap;
+  drawRect(cmds, c2x, cardBottom, cardW, cardH, COLORS.amberBg, COLORS.telha, 0.7);
+  drawRect(cmds, c2x, cardBottom, 4, cardH, COLORS.telha);
+  drawText(cmds, 'PENDENTES (NÃO CONTABIL.)', c2x + 11, cardBottom + 38, 6.8, 'F2', COLORS.amberText);
+  drawText(
+    cmds,
+    truncatePdfText(formatCurrency(summary.pendingTotal, 'BRL'), cardW - 16, 13, true),
+    c2x + 11,
+    cardBottom + 20,
+    13,
+    'F2',
+    COLORS.amberText
+  );
+  drawText(
+    cmds,
+    `${summary.pendingCount} ${summary.pendingCount === 1 ? 'aguardando confirmação' : 'aguardando confirmação'}`,
+    c2x + 11,
+    cardBottom + 7,
+    6.8,
+    'F1',
+    COLORS.amberText
+  );
+
+  // Card 3: Total de Registros no Filtro
+  const c3x = MARGIN_X + (cardW + cardGap) * 2;
+  drawRect(cmds, c3x, cardBottom, cardW, cardH, COLORS.branco, COLORS.areia, 0.7);
+  drawRect(cmds, c3x, cardBottom, 4, cardH, COLORS.verde);
+  drawText(cmds, 'REGISTROS NO RELATÓRIO', c3x + 11, cardBottom + 38, 6.8, 'F2', COLORS.verde);
+  drawText(
+    cmds,
+    `${summary.totalCount}`,
+    c3x + 11,
+    cardBottom + 20,
+    13,
+    'F2',
+    COLORS.verde
+  );
+  drawText(
+    cmds,
+    'Apenas confirmadas somam no total',
+    c3x + 11,
+    cardBottom + 7,
+    6.8,
+    'F1',
+    COLORS.muted
+  );
+
+  // Cabeçalho inicial da tabela
+  cursorY = drawTableHeader(cmds, cardBottom - 16);
+
+  const startContinuationPage = () => {
+    pages.push(cmds);
+    cmds = [];
+    const contH = 28;
+    const contBottom = PAGE_H - 32 - contH;
+    drawRect(cmds, MARGIN_X, contBottom, CONTENT_W, contH, COLORS.verde);
+    drawRect(cmds, MARGIN_X, contBottom, CONTENT_W, 2.5, COLORS.telha);
+    drawText(cmds, 'OBT — Relatório de Ofertas (continuação)', MARGIN_X + 12, contBottom + 10, 9.5, 'F2', COLORS.white);
+    drawTextRight(cmds, periodLabel, MARGIN_X + CONTENT_W - 12, contBottom + 11, 7.5, 'F1', COLORS.areia);
+    cursorY = drawTableHeader(cmds, contBottom - 10);
+  };
+
+  // Linhas da tabela
+  donations.forEach((don, index) => {
+    const confirmed = isDonationConfirmed(don);
+    const rowH = confirmed && don.confirmed_at ? 28 : 22;
+
+    if (cursorY - rowH < FOOTER_RESERVED_Y) {
+      startContinuationPage();
+    }
+
+    const rowBottom = cursorY - rowH;
+    drawRect(
+      cmds,
+      MARGIN_X,
+      rowBottom,
+      CONTENT_W,
+      rowH,
+      index % 2 === 1 ? COLORS.branco : COLORS.white
+    );
+    drawLine(cmds, MARGIN_X, rowBottom, MARGIN_X + CONTENT_W, rowBottom, COLORS.areia, 0.45);
+
+    const textY = rowBottom + rowH - 13.5;
+
+    const donorText = truncatePdfText(don.donor_name || 'Apoiador Anônimo', 128, 7.6, true);
+    const emailText = truncatePdfText(don.donor_email || '—', 128, 7.2, false);
+    const dateText = formatDateCompact(don.created_at);
+    const methodText = truncatePdfText(getDonationPaymentLabel(don.payment_method), 50, 7.2, false);
+    const amountText = formatCurrency(don.amount, don.currency || 'BRL');
+
+    drawText(cmds, donorText, MARGIN_X + 8, textY, 7.6, 'F2', COLORS.verde);
+    drawText(cmds, emailText, MARGIN_X + 142, textY, 7.2, 'F1', COLORS.muted);
+    drawText(cmds, dateText, MARGIN_X + 276, textY, 7.2, 'F1', COLORS.ink);
+    drawText(cmds, methodText, MARGIN_X + 336, textY, 7.2, 'F1', COLORS.ink);
+
+    // Selo de status
+    const badgeW = 54;
+    const badgeH = 12;
+    const badgeX = MARGIN_X + 390;
+    const badgeY = rowBottom + rowH - 16.5;
+    drawRect(
+      cmds,
+      badgeX,
+      badgeY,
+      badgeW,
+      badgeH,
+      confirmed ? COLORS.emeraldBg : COLORS.amberBg
+    );
+    drawText(
+      cmds,
+      confirmed ? 'Confirmada' : 'Pendente',
+      badgeX + (confirmed ? 7 : 10),
+      badgeY + 3.4,
+      6.7,
+      'F2',
+      confirmed ? COLORS.emeraldText : COLORS.amberText
+    );
+    if (confirmed && don.confirmed_at) {
+      drawText(
+        cmds,
+        `em ${formatDateCompact(don.confirmed_at)}`,
+        badgeX + 2,
+        rowBottom + 3.5,
+        5.8,
+        'F1',
+        COLORS.muted
+      );
+    }
+
+    drawTextRight(
+      cmds,
+      amountText,
+      MARGIN_X + CONTENT_W - 8,
+      textY,
+      7.8,
+      'F2',
+      confirmed ? COLORS.verde : COLORS.muted
+    );
+
+    cursorY = rowBottom;
+  });
+
+  // Faixa de total contabilizado ao final
+  const closingBlockH = 44;
+  if (cursorY - closingBlockH < FOOTER_RESERVED_Y) {
+    startContinuationPage();
+  }
+
+  const totalBarBottom = cursorY - 12 - 24;
+  drawRect(cmds, MARGIN_X, totalBarBottom, CONTENT_W, 24, COLORS.verde);
+  drawRect(cmds, MARGIN_X, totalBarBottom, 4, 24, COLORS.telha);
+  drawText(
+    cmds,
+    'TOTAL CONTABILIZADO NO PERÍODO (SOMENTE CONFIRMADAS):',
+    MARGIN_X + 12,
+    totalBarBottom + 8.5,
+    8.2,
+    'F2',
+    COLORS.white
+  );
+  drawTextRight(
+    cmds,
+    formatCurrency(summary.confirmedTotal, 'BRL'),
+    MARGIN_X + CONTENT_W - 10,
+    totalBarBottom + 8,
+    10.5,
+    'F2',
+    COLORS.white
+  );
+  drawText(
+    cmds,
+    'Nota: ofertas com status "Pendente" não integram o total contabilizado até confirmação manual pelo Administrador.',
+    MARGIN_X + 2,
+    totalBarBottom - 12,
+    6.8,
+    'F1',
+    COLORS.muted
+  );
+
+  pages.push(cmds);
+
+  // Adiciona rodapé com numeração "Página X de Y" em todas as páginas
+  const totalPages = pages.length;
+  pages.forEach((pageCmds, i) => {
+    drawLine(pageCmds, MARGIN_X, 42, MARGIN_X + CONTENT_W, 42, COLORS.areia, 0.6);
+    drawText(
+      pageCmds,
+      'OBT — Oral Biblical Translation (by SHEMA) • Relatório financeiro gerado internamente',
+      MARGIN_X,
+      29,
+      6.8,
+      'F1',
+      COLORS.muted
+    );
+    drawTextRight(
+      pageCmds,
+      `Página ${i + 1} de ${totalPages}`,
+      MARGIN_X + CONTENT_W,
+      29,
+      7,
+      'F2',
+      COLORS.verde
+    );
+  });
+
+  // Monta o arquivo binário PDF 1.4 com tabela xref e offsets exatos em bytes
+  const chunks = [];
+  let totalBytes = 0;
+
+  const pushBytes = (uint8) => {
+    chunks.push(uint8);
+    totalBytes += uint8.length;
+  };
+  const pushAscii = (str) => pushBytes(toWinAnsiBytes(str));
+
+  const totalObjects = 4 + totalPages * 2;
+  const offsets = new Array(totalObjects + 1).fill(0);
+
+  pushAscii('%PDF-1.4\n%');
+  pushBytes(new Uint8Array([0xe2, 0xe3, 0xcf, 0xd3]));
+  pushAscii('\n');
+
+  const writeObject = (id, bodyAscii, streamBytes = null) => {
+    offsets[id] = totalBytes;
+    pushAscii(`${id} 0 obj\n`);
+    pushAscii(bodyAscii);
+    if (streamBytes) {
+      pushAscii(`\n<< /Length ${streamBytes.length} >>\nstream\n`);
+      pushBytes(streamBytes);
+      pushAscii('\nendstream');
+    }
+    pushAscii('\nendobj\n');
+  };
+
+  const pageKids = pages.map((_, idx) => `${6 + idx * 2} 0 R`).join(' ');
+  writeObject(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  writeObject(2, `<< /Type /Pages /Kids [ ${pageKids} ] /Count ${totalPages} >>`);
+  writeObject(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  writeObject(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+
+  pages.forEach((pageCmds, idx) => {
+    const contentId = 5 + idx * 2;
+    const pageId = 6 + idx * 2;
+    const streamBytes = toWinAnsiBytes(pageCmds.join('\n'));
+    offsets[contentId] = totalBytes;
+    pushAscii(`${contentId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+    pushBytes(streamBytes);
+    pushAscii('\nendstream\nendobj\n');
+
+    writeObject(
+      pageId,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W.toFixed(2)} ${PAGE_H.toFixed(2)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`
+    );
+  });
+
+  const xrefOffset = totalBytes;
+  pushAscii(`xref\n0 ${totalObjects + 1}\n`);
+  pushAscii('0000000000 65535 f \n');
+  for (let id = 1; id <= totalObjects; id += 1) {
+    pushAscii(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+  }
+  pushAscii(`trailer\n<< /Size ${totalObjects + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+
+  const merged = new Uint8Array(totalBytes);
+  let ptr = 0;
+  chunks.forEach((chunk) => {
+    merged.set(chunk, ptr);
+    ptr += chunk.length;
+  });
+
+  const blob = new Blob([merged], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+};
+
+// ============================================================================
 // ÍCONES SVG LOCAIS (EVITAM INCOMPATIBILIDADES ENTRE VERSÕES DO LUCIDE)
 // ============================================================================
 const InstagramIcon = ({ className = 'w-4 h-4' }) => (
@@ -403,6 +976,38 @@ const CameraIcon = ({ className = 'w-4 h-4' }) => (
   >
     <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
     <circle cx="12" cy="13" r="3" />
+  </svg>
+);
+
+const SortArrowsIcon = ({ className = 'w-3.5 h-3.5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="m7 15 5 5 5-5" />
+    <path d="m7 9 5-5 5 5" />
+  </svg>
+);
+
+const UndoIcon = ({ className = 'w-3.5 h-3.5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M3 7v6h6" />
+    <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
   </svg>
 );
 
@@ -1193,6 +1798,15 @@ function ObtPlatformApp() {
   const [userSearch, setUserSearch] = useState('');
   const [userFilter, setUserFilter] = useState('all'); // all | pending | approved
   const [refreshingUsers, setRefreshingUsers] = useState(false);
+
+  // Admin: Relatório de Ofertas (confirmação manual, filtros por mês/ano, ordenação e PDF)
+  const [donationFilterYear, setDonationFilterYear] = useState('all');
+  const [donationFilterMonth, setDonationFilterMonth] = useState('all');
+  const [donationFilterStatus, setDonationFilterStatus] = useState('all'); // all | confirmed | pending
+  const [donationSearch, setDonationSearch] = useState('');
+  const [donationSort, setDonationSort] = useState('date_desc');
+  const [refreshingDonations, setRefreshingDonations] = useState(false);
+  const [confirmingDonationId, setConfirmingDonationId] = useState(null);
 
   // --------------------------------------------------------------------------
   // NOTIFICAÇÕES TOAST
@@ -2196,9 +2810,25 @@ function ObtPlatformApp() {
 
       if (currentUser?.role === 'admin') {
         setDonationsList((prev) => [
-          { id: `d-${Date.now()}`, ...payload, created_at: new Date().toISOString() },
+          {
+            id: `d-${Date.now()}`,
+            ...payload,
+            is_confirmed: false,
+            confirmed_at: null,
+            created_at: new Date().toISOString()
+          },
           ...prev
         ]);
+        if (sessionToken) {
+          const refreshRes = await fetch(
+            `${cleanUrl}/rest/v1/donations?select=*&order=created_at.desc`,
+            { headers: buildHeaders(sessionToken) }
+          ).catch(() => null);
+          if (refreshRes?.ok) {
+            const refreshedRows = await refreshRes.json().catch(() => []);
+            if (Array.isArray(refreshedRows)) setDonationsList(refreshedRows);
+          }
+        }
       }
 
       setOfferDonorName('');
@@ -2206,8 +2836,8 @@ function ObtPlatformApp() {
       setOfferCustom('');
       notify(
         lang === 'pt'
-          ? 'Oferta registrada com sucesso! Obrigado por apoiar a obra.'
-          : 'Offering recorded! Thank you for supporting the ministry.'
+          ? 'Oferta registrada! Ela entrará na contabilização assim que for confirmada pela equipe.'
+          : 'Offering recorded! It will be counted once confirmed by our team.'
       );
     } catch (err) {
       notify(err?.message || 'Erro ao registrar oferta.', 'error');
@@ -2856,134 +3486,294 @@ function ObtPlatformApp() {
   };
 
   // --------------------------------------------------------------------------
-  // CÁLCULOS DERIVADOS (PROGRESSO POR MÓDULO, FILTROS E PERFIL)
+  // ADMIN: RELATÓRIO DE OFERTAS (CONFIRMAÇÃO, FILTROS, ORDENAÇÃO E PDF)
   // --------------------------------------------------------------------------
-  const publicModules = useMemo(
-    () => modules.filter((m) => m.is_published !== false),
-    [modules]
-  );
-
-  const publicNews = useMemo(
-    () => newsList.filter((n) => n.is_published !== false),
-    [newsList]
-  );
-
-  const moduleProgressMap = useMemo(() => {
-    const map = {};
-    modules.forEach((mod) => {
-      const modLessons = lessons.filter(
-        (l) => l.module_id === mod.id && l.is_published !== false
-      );
-      const total = modLessons.length;
-      const completed = modLessons.filter(
-        (l) => userProgress[l.id]?.status === 'completed'
-      ).length;
-      const touched = modLessons.some(
-        (l) =>
-          userProgress[l.id]?.status === 'in_progress' ||
-          userProgress[l.id]?.status === 'completed' ||
-          userProgress[l.id]?.dynamic_completed
-      );
-      const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-      let status = 'soon';
-      if (total > 0) {
-        if (completed === total) status = 'completed';
-        else if (touched) status = 'in_progress';
-        else status = 'not_started';
+  const handleRefreshDonations = async () => {
+    if (!sessionToken || currentUser?.role !== 'admin') return;
+    setRefreshingDonations(true);
+    try {
+      const cleanUrl = SUPABASE_URL.replace(/\/$/, '');
+      const res = await fetch(`${cleanUrl}/rest/v1/donations?select=*&order=created_at.desc`, {
+        headers: buildHeaders(sessionToken)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Erro ao atualizar lista de ofertas.');
       }
-      map[mod.id] = { total, completed, percent, status };
-    });
-    return map;
-  }, [lessons, modules, userProgress]);
-
-  const dashboardSummary = useMemo(() => {
-    let inProgress = 0;
-    let completed = 0;
-    publicModules.forEach((mod) => {
-      const info = moduleProgressMap[mod.id];
-      if (!info) return;
-      if (info.status === 'completed') completed += 1;
-      else if (info.status === 'in_progress') inProgress += 1;
-    });
-    return { total: publicModules.length, inProgress, completed };
-  }, [moduleProgressMap, publicModules]);
-
-  const activeModule = useMemo(
-    () => modules.find((m) => m.id === selectedModuleId) || null,
-    [modules, selectedModuleId]
-  );
-
-  const activeModuleLessons = useMemo(() => {
-    if (!selectedModuleId) return [];
-    return lessons
-      .filter((l) => l.module_id === selectedModuleId && l.is_published !== false)
-      .sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
-  }, [lessons, selectedModuleId]);
-
-  const currentLesson = useMemo(() => {
-    if (!activeModuleLessons.length) return null;
-    return activeModuleLessons.find((l) => l.id === selectedLessonId) || activeModuleLessons[0];
-  }, [activeModuleLessons, selectedLessonId]);
-
-  useEffect(() => {
-    if (lmsScreen === 'classroom' && currentLesson?.id && selectedLessonId !== currentLesson.id) {
-      setSelectedLessonId(currentLesson.id);
+      const rows = await res.json().catch(() => []);
+      if (Array.isArray(rows)) setDonationsList(rows);
+      notify('Relatório de ofertas atualizado.');
+    } catch (err) {
+      notify(err?.message || 'Erro ao atualizar ofertas.', 'error');
+    } finally {
+      setRefreshingDonations(false);
     }
-  }, [currentLesson, lmsScreen, selectedLessonId]);
+  };
 
-  const currentLessonMaterials = useMemo(() => {
-    if (!currentLesson) return [];
-    return materials.filter((m) => m.lesson_id === currentLesson.id);
-  }, [currentLesson, materials]);
+  const handleSetDonationConfirmation = async (donation, confirm) => {
+    if (!donation?.id) return;
+    setConfirmingDonationId(donation.id);
 
-  const currentLessonQuestions = useMemo(() => {
-    if (!currentLesson) return [];
-    return questions.filter((q) => q.lesson_id === currentLesson.id);
-  }, [currentLesson, questions]);
+    const payload = confirm
+      ? {
+          is_confirmed: true,
+          confirmed_at: new Date().toISOString(),
+          confirmed_by: isUuid(currentUser?.id) ? currentUser.id : null
+        }
+      : {
+          is_confirmed: false,
+          confirmed_at: null,
+          confirmed_by: null
+        };
 
-  const pendingUsersCount = useMemo(
-    () => usersList.filter((u) => !isUserApproved(u)).length,
-    [usersList]
-  );
-
-  const filteredUsers = useMemo(() => {
-    const q = userSearch.trim().toLowerCase();
-    return usersList
-      .filter((u) => {
-        if (userFilter === 'pending' && isUserApproved(u)) return false;
-        if (userFilter === 'approved' && !isUserApproved(u)) return false;
-        if (!q) return true;
-        return (
-          (u.full_name || '').toLowerCase().includes(q) ||
-          (u.email || '').toLowerCase().includes(q) ||
-          (u.ywam_base || '').toLowerCase().includes(q) ||
-          (u.country || '').toLowerCase().includes(q)
+    try {
+      if (sessionToken && isUuid(donation.id)) {
+        const cleanUrl = SUPABASE_URL.replace(/\/$/, '');
+        const res = await fetch(`${cleanUrl}/rest/v1/donations?id=eq.${donation.id}`, {
+          method: 'PATCH',
+          headers: buildHeaders(sessionToken, {
+            'Content-Type': 'application/json',
+            Prefer: 'return=representation'
+          }),
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          const msg = err.message || '';
+          throw new Error(
+            err.code === '42703' ||
+              err.code === 'PGRST204' ||
+              msg.includes('is_confirmed') ||
+              msg.includes('confirmed_at') ||
+              msg.includes('confirmed_by')
+              ? 'As colunas de confirmação não existem na tabela donations. Execute o supabase_schema_obt.sql atualizado no SQL Editor.'
+              : msg || 'Não foi possível atualizar a confirmação da oferta.'
+          );
+        }
+        const rows = await res.json().catch(() => []);
+        const updated = rows?.[0] || { ...donation, ...payload };
+        setDonationsList((prev) =>
+          prev.map((item) => (item.id === donation.id ? updated : item))
         );
-      })
-      .slice()
-      .sort((a, b) => Number(isUserApproved(a)) - Number(isUserApproved(b)));
-  }, [usersList, userSearch, userFilter]);
+      } else {
+        setDonationsList((prev) =>
+          prev.map((item) => (item.id === donation.id ? { ...item, ...payload } : item))
+        );
+      }
 
-  const hasIncompleteProfile = Boolean(
-    currentUser && (!(currentUser.country || '').trim() || !(currentUser.avatar_url || '').trim())
-  );
+      notify(
+        confirm
+          ? `Oferta de ${formatCurrency(donation.amount, donation.currency || 'BRL')} confirmada e contabilizada!`
+          : 'Confirmação desfeita. A oferta voltou para o status Pendente.'
+      );
+    } catch (err) {
+      notify(err?.message || 'Erro ao confirmar oferta.', 'error');
+    } finally {
+      setConfirmingDonationId(null);
+    }
+  };
 
-  const adminActiveModule = useMemo(
-    () => modules.find((m) => m.id === adminSelectedModuleId) || null,
-    [adminSelectedModuleId, modules]
-  );
+  const handleDeleteDonation = async (donation) => {
+    if (!donation?.id) return;
+    try {
+      if (sessionToken && isUuid(donation.id)) {
+        const cleanUrl = SUPABASE_URL.replace(/\/$/, '');
+        const res = await fetch(`${cleanUrl}/rest/v1/donations?id=eq.${donation.id}`, {
+          method: 'DELETE',
+          headers: buildHeaders(sessionToken)
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || 'Erro ao remover oferta (verifique as políticas RLS).');
+        }
+      }
+      setDonationsList((prev) => prev.filter((item) => item.id !== donation.id));
+      notify('Registro de oferta removido.');
+    } catch (err) {
+      notify(err?.message || 'Erro ao remover oferta.', 'error');
+    }
+  };
 
-  const adminModuleLessons = useMemo(() => {
-    if (!adminSelectedModuleId) return [];
-    return lessons
-      .filter((l) => l.module_id === adminSelectedModuleId)
-      .sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
-  }, [adminSelectedModuleId, lessons]);
+  const handleToggleDonationColumnSort = (column) => {
+    setDonationSort((prev) => {
+      if (column === 'date') return prev === 'date_desc' ? 'date_asc' : 'date_desc';
+      if (column === 'amount') return prev === 'amount_desc' ? 'amount_asc' : 'amount_desc';
+      if (column === 'name') return prev === 'name_asc' ? 'name_desc' : 'name_asc';
+      if (column === 'status') {
+        return prev === 'status_pending' ? 'status_confirmed' : 'status_pending';
+      }
+      return 'date_desc';
+    });
+  };
 
-  const totalDonations = useMemo(
-    () => donationsList.reduce((acc, item) => acc + Number(item.amount || 0), 0),
+  const handleResetDonationFilters = () => {
+    setDonationFilterYear('all');
+    setDonationFilterMonth('all');
+    setDonationFilterStatus('all');
+    setDonationSearch('');
+    setDonationSort('date_desc');
+  };
+
+  // --------------------------------------------------------------------------
+  // CÁLCULOS DERIVADOS (PROGRESSO POR MÓDULO, FILTROS E PERFIL)
+  const availableDonationYears = useMemo(() => {
+    const yearSet = new Set([new Date().getFullYear()]);
+    donationsList.forEach((don) => {
+      const { year } = getDonationDateParts(don.created_at);
+      if (year) yearSet.add(year);
+    });
+    return Array.from(yearSet).sort((a, b) => b - a);
+  }, [donationsList]);
+
+  const globalPendingDonationsCount = useMemo(
+    () => donationsList.filter((don) => !isDonationConfirmed(don)).length,
     [donationsList]
   );
+
+  const filteredDonations = useMemo(() => {
+    const q = donationSearch.trim().toLowerCase();
+    const filtered = donationsList.filter((don) => {
+      const { year, month } = getDonationDateParts(don.created_at);
+      if (donationFilterYear !== 'all' && String(year) !== donationFilterYear) {
+        return false;
+      }
+      if (donationFilterMonth !== 'all' && String(month) !== donationFilterMonth) {
+        return false;
+      }
+      const confirmed = isDonationConfirmed(don);
+      if (donationFilterStatus === 'confirmed' && !confirmed) return false;
+      if (donationFilterStatus === 'pending' && confirmed) return false;
+      if (q) {
+        const nameMatch = (don.donor_name || '').toLowerCase().includes(q);
+        const emailMatch = (don.donor_email || '').toLowerCase().includes(q);
+        if (!nameMatch && !emailMatch) return false;
+      }
+      return true;
+    });
+
+    return filtered.slice().sort((a, b) => {
+      const aDate = getDonationDateParts(a.created_at).timestamp;
+      const bDate = getDonationDateParts(b.created_at).timestamp;
+      const aAmount = Number(a.amount || 0);
+      const bAmount = Number(b.amount || 0);
+      const aName = (a.donor_name || 'Apoiador Anônimo').trim();
+      const bName = (b.donor_name || 'Apoiador Anônimo').trim();
+      const aConfirmed = isDonationConfirmed(a);
+      const bConfirmed = isDonationConfirmed(b);
+
+      switch (donationSort) {
+        case 'date_asc':
+          return aDate - bDate;
+        case 'amount_desc':
+          return bAmount - aAmount || bDate - aDate;
+        case 'amount_asc':
+          return aAmount - bAmount || bDate - aDate;
+        case 'name_asc':
+          return aName.localeCompare(bName, 'pt-BR') || bDate - aDate;
+        case 'name_desc':
+          return bName.localeCompare(aName, 'pt-BR') || bDate - aDate;
+        case 'status_pending':
+          return Number(aConfirmed) - Number(bConfirmed) || bDate - aDate;
+        case 'status_confirmed':
+          return Number(bConfirmed) - Number(aConfirmed) || bDate - aDate;
+        case 'date_desc':
+        default:
+          return bDate - aDate;
+      }
+    });
+  }, [
+    donationsList,
+    donationFilterYear,
+    donationFilterMonth,
+    donationFilterStatus,
+    donationSearch,
+    donationSort
+  ]);
+
+  // Somente ofertas confirmadas entram na contabilização oficial
+  const donationSummary = useMemo(() => {
+    let confirmedTotal = 0;
+    let confirmedCount = 0;
+    let pendingTotal = 0;
+    let pendingCount = 0;
+
+    filteredDonations.forEach((don) => {
+      const amount = Number(don.amount || 0);
+      if (isDonationConfirmed(don)) {
+        confirmedTotal += amount;
+        confirmedCount += 1;
+      } else {
+        pendingTotal += amount;
+        pendingCount += 1;
+      }
+    });
+
+    return {
+      confirmedTotal,
+      confirmedCount,
+      pendingTotal,
+      pendingCount,
+      totalCount: filteredDonations.length
+    };
+  }, [filteredDonations]);
+
+  const hasActiveDonationFilters = Boolean(
+    donationFilterYear !== 'all' ||
+      donationFilterMonth !== 'all' ||
+      donationFilterStatus !== 'all' ||
+      donationSearch.trim()
+  );
+
+  const handleExportDonationsPdf = () => {
+    if (filteredDonations.length === 0) {
+      notify('Não há ofertas no filtro atual para exportar.', 'error');
+      return;
+    }
+
+    try {
+      const selectedMonthObj = MONTH_OPTIONS.find((m) => m.value === donationFilterMonth);
+      let periodLabel = 'Todos os períodos';
+      if (selectedMonthObj && donationFilterYear !== 'all') {
+        periodLabel = `${selectedMonthObj.label} de ${donationFilterYear}`;
+      } else if (selectedMonthObj) {
+        periodLabel = `Mês de ${selectedMonthObj.label} (todos os anos)`;
+      } else if (donationFilterYear !== 'all') {
+        periodLabel = `Ano de ${donationFilterYear}`;
+      }
+
+      const statusLabelMap = {
+        all: 'Todas (confirmadas e pendentes)',
+        confirmed: 'Somente confirmadas',
+        pending: 'Somente pendentes'
+      };
+      const sortLabel =
+        DONATION_SORT_OPTIONS.find((opt) => opt.value === donationSort)?.label ||
+        'Data: Mais recentes';
+
+      const fileParts = ['relatorio-ofertas-obt'];
+      if (donationFilterYear !== 'all') fileParts.push(donationFilterYear);
+      if (donationFilterMonth !== 'all') {
+        fileParts.push(String(donationFilterMonth).padStart(2, '0'));
+      }
+      if (donationFilterYear === 'all' && donationFilterMonth === 'all') {
+        fileParts.push('todos');
+      }
+
+      generateDonationsReportPdf({
+        donations: filteredDonations,
+        periodLabel,
+        statusLabel: statusLabelMap[donationFilterStatus] || 'Todas',
+        sortLabel,
+        searchTerm: donationSearch.trim(),
+        summary: donationSummary,
+        fileName: `${fileParts.join('-')}.pdf`
+      });
+
+      notify('Relatório PDF exportado com sucesso!');
+    } catch (err) {
+      notify(err?.message || 'Erro ao gerar arquivo PDF.', 'error');
+    }
+  };
 
   const openModuleClassroom = (mod) => {
     setSelectedModuleId(mod.id);
@@ -4657,7 +5447,12 @@ function ObtPlatformApp() {
                   icon: Users,
                   badge: pendingUsersCount
                 },
-                { id: 'donations', label: 'Ofertas', icon: Heart }
+                {
+                  id: 'donations',
+                  label: 'Ofertas',
+                  icon: Heart,
+                  badge: globalPendingDonationsCount
+                }
               ].map((tabItem) => {
                 const IconComp = tabItem.icon;
                 return (
@@ -5830,61 +6625,355 @@ function ObtPlatformApp() {
 
           {/* ABA: OFERTAS */}
           {adminTab === 'donations' && (
-            <div className="bg-white rounded-2xl border border-[#C5C29F]/70 p-6 shadow-sm space-y-5">
-              <div className="flex flex-wrap justify-between items-center gap-4">
-                <div>
+            <div className="bg-white rounded-2xl border border-[#C5C29F]/70 p-6 shadow-sm space-y-6">
+              {/* Cabeçalho e Ações */}
+              <div className="flex flex-wrap justify-between items-start gap-4">
+                <div className="space-y-1">
                   <h2 className="text-base font-extrabold text-[#3F3E20]">
-                    Histórico de Ofertas Registradas
+                    Relatório de Ofertas
                   </h2>
-                  <p className="text-xs text-[#3F3E20]/65">
-                    Registros enviados pelo formulário da Landing Page.
+                  <p className="text-xs text-[#3F3E20]/70">
+                    Somente ofertas <strong>Confirmadas</strong> entram na contabilização oficial.
+                    Filtre por mês/ano, ordene e exporte o relatório em PDF.
                   </p>
                 </div>
-                <div className="bg-[#3F3E20] text-[#F6F5EB] px-5 py-3 rounded-xl text-right">
-                  <p className="text-[10px] uppercase font-bold text-[#C5C29F]">Total Registrado</p>
-                  <p className="text-xl font-extrabold">{formatCurrency(totalDonations, 'BRL')}</p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRefreshDonations}
+                    disabled={refreshingDonations}
+                    className="px-3.5 py-2 rounded-xl border border-[#C5C29F] bg-[#F6F5EB] hover:bg-[#C5C29F]/30 text-[#3F3E20] text-xs font-bold flex items-center space-x-1.5 transition disabled:opacity-60"
+                    title="Atualizar ofertas"
+                  >
+                    <SyncRefreshIcon
+                      className={`w-4 h-4 ${refreshingDonations ? 'animate-spin' : ''}`}
+                    />
+                    <span>Atualizar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportDonationsPdf}
+                    disabled={filteredDonations.length === 0}
+                    className="px-4 py-2 rounded-xl bg-[#BE4A01] hover:bg-[#9E3B00] text-white text-xs font-bold flex items-center space-x-1.5 shadow transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Exportar PDF</span>
+                  </button>
                 </div>
               </div>
 
+              {/* Cards de Resumo (KPIs dinâmicos do filtro) */}
+              <div className="grid sm:grid-cols-3 gap-4">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-1">
+                  <p className="text-[10px] uppercase font-extrabold tracking-wider text-emerald-800">
+                    Total Confirmado (Contabilizado)
+                  </p>
+                  <p className="text-2xl font-extrabold text-emerald-900">
+                    {formatCurrency(donationSummary.confirmedTotal, 'BRL')}
+                  </p>
+                  <p className="text-[11px] font-bold text-emerald-700">
+                    {donationSummary.confirmedCount}{' '}
+                    {donationSummary.confirmedCount === 1
+                      ? 'oferta confirmada'
+                      : 'ofertas confirmadas'}
+                  </p>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1">
+                  <p className="text-[10px] uppercase font-extrabold tracking-wider text-amber-800">
+                    Pendentes (Não Contabilizado)
+                  </p>
+                  <p className="text-2xl font-extrabold text-amber-900">
+                    {formatCurrency(donationSummary.pendingTotal, 'BRL')}
+                  </p>
+                  <p className="text-[11px] font-bold text-amber-700">
+                    {donationSummary.pendingCount}{' '}
+                    {donationSummary.pendingCount === 1
+                      ? 'aguardando confirmação'
+                      : 'aguardando confirmação'}
+                  </p>
+                </div>
+
+                <div className="bg-[#3F3E20] text-[#F6F5EB] rounded-2xl p-4 space-y-1">
+                  <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#C5C29F]">
+                    Registros no Período
+                  </p>
+                  <p className="text-2xl font-extrabold">{donationSummary.totalCount}</p>
+                  <p className="text-[11px] text-[#C5C29F]/90">
+                    {donationFilterMonth !== 'all' || donationFilterYear !== 'all'
+                      ? `${
+                          donationFilterMonth !== 'all'
+                            ? MONTH_OPTIONS.find((m) => m.value === donationFilterMonth)?.label
+                            : 'Todos os meses'
+                        } • ${
+                          donationFilterYear !== 'all'
+                            ? donationFilterYear
+                            : 'Todos os anos'
+                        }`
+                      : 'Todos os meses e anos'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Barra de Filtros e Ordenação */}
+              <div className="bg-[#F6F5EB] rounded-2xl border border-[#C5C29F]/60 p-4 space-y-3">
+                <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#3F3E20]/40 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={donationSearch}
+                      onChange={(e) => setDonationSearch(e.target.value)}
+                      placeholder="Buscar apoiador ou e-mail..."
+                      className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#C5C29F] bg-white focus:outline-none focus:border-[#BE4A01]"
+                    />
+                  </div>
+
+                  <select
+                    aria-label="Filtrar por ano"
+                    value={donationFilterYear}
+                    onChange={(e) => setDonationFilterYear(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-[#C5C29F] bg-white focus:outline-none focus:border-[#BE4A01]"
+                  >
+                    <option value="all">Todos os anos</option>
+                    {availableDonationYears.map((yr) => (
+                      <option key={yr} value={String(yr)}>
+                        Ano: {yr}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filtrar por mês"
+                    value={donationFilterMonth}
+                    onChange={(e) => setDonationFilterMonth(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-[#C5C29F] bg-white focus:outline-none focus:border-[#BE4A01]"
+                  >
+                    <option value="all">Todos os meses</option>
+                    {MONTH_OPTIONS.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filtrar por status"
+                    value={donationFilterStatus}
+                    onChange={(e) => setDonationFilterStatus(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-[#C5C29F] bg-white focus:outline-none focus:border-[#BE4A01]"
+                  >
+                    <option value="all">Status: Todas</option>
+                    <option value="confirmed">Somente Confirmadas</option>
+                    <option value="pending">Somente Pendentes</option>
+                  </select>
+
+                  <select
+                    aria-label="Ordenar relatório"
+                    value={donationSort}
+                    onChange={(e) => setDonationSort(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-[#C5C29F] bg-white focus:outline-none focus:border-[#BE4A01]"
+                  >
+                    {DONATION_SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {hasActiveDonationFilters && (
+                  <div className="flex justify-between items-center pt-1 text-[11px]">
+                    <span className="text-[#3F3E20]/70 font-medium">
+                      Exibindo {filteredDonations.length} de {donationsList.length} registros.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleResetDonationFilters}
+                      className="text-[#BE4A01] hover:underline font-bold inline-flex items-center space-x-1"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Limpar filtros</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Tabela de Ofertas */}
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-[#C5C29F]/60 text-[#3F3E20]/70 uppercase text-[10px]">
-                      <th className="py-3 px-3">Apoiador</th>
+                      <th className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleDonationColumnSort('name')}
+                          className="inline-flex items-center space-x-1 hover:text-[#BE4A01] font-extrabold uppercase"
+                        >
+                          <span>Apoiador</span>
+                          <SortArrowsIcon className="w-3 h-3" />
+                        </button>
+                      </th>
                       <th className="py-3 px-3">E-mail</th>
-                      <th className="py-3 px-3">Valor</th>
+                      <th className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleDonationColumnSort('date')}
+                          className="inline-flex items-center space-x-1 hover:text-[#BE4A01] font-extrabold uppercase"
+                        >
+                          <span>Data</span>
+                          <SortArrowsIcon className="w-3 h-3" />
+                        </button>
+                      </th>
                       <th className="py-3 px-3">Método</th>
-                      <th className="py-3 px-3">Data</th>
+                      <th className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleDonationColumnSort('status')}
+                          className="inline-flex items-center space-x-1 hover:text-[#BE4A01] font-extrabold uppercase"
+                        >
+                          <span>Status</span>
+                          <SortArrowsIcon className="w-3 h-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleDonationColumnSort('amount')}
+                          className="inline-flex items-center space-x-1 hover:text-[#BE4A01] font-extrabold uppercase ml-auto"
+                        >
+                          <span>Valor</span>
+                          <SortArrowsIcon className="w-3 h-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 px-3 text-right">Ações</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#C5C29F]/30">
-                    {donationsList.map((don) => (
-                      <tr key={don.id}>
-                        <td className="py-3 px-3 font-bold text-[#3F3E20]">
-                          {don.donor_name || 'Apoiador Anônimo'}
-                        </td>
-                        <td className="py-3 px-3 text-[#3F3E20]/70">{don.donor_email || '—'}</td>
-                        <td className="py-3 px-3 font-bold text-[#BE4A01]">
-                          {formatCurrency(don.amount, don.currency || 'BRL')}
-                        </td>
-                        <td className="py-3 px-3 uppercase font-bold text-[10px]">
-                          {don.payment_method || 'pix'}
-                        </td>
-                        <td className="py-3 px-3 text-[#3F3E20]/60">
-                          {formatDateShort(don.created_at, lang)}
-                        </td>
-                      </tr>
-                    ))}
-                    {donationsList.length === 0 && (
+                    {filteredDonations.map((don) => {
+                      const confirmed = isDonationConfirmed(don);
+                      const isBusy = confirmingDonationId === don.id;
+                      return (
+                        <tr
+                          key={don.id}
+                          className={`transition ${
+                            confirmed ? 'hover:bg-[#F6F5EB]/60' : 'bg-amber-50/35 hover:bg-amber-50/70'
+                          }`}
+                        >
+                          <td className="py-3.5 px-3 font-bold text-[#3F3E20]">
+                            {don.donor_name || 'Apoiador Anônimo'}
+                          </td>
+                          <td className="py-3.5 px-3 text-[#3F3E20]/70">
+                            {don.donor_email || '—'}
+                          </td>
+                          <td className="py-3.5 px-3 text-[#3F3E20]/75 whitespace-nowrap">
+                            {formatDateShort(don.created_at, lang)}
+                          </td>
+                          <td className="py-3.5 px-3 uppercase font-bold text-[10px] text-[#3F3E20]/80">
+                            {getDonationPaymentLabel(don.payment_method)}
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                confirmed
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {confirmed ? 'Confirmada' : 'Pendente'}
+                            </span>
+                            {confirmed && don.confirmed_at && (
+                              <p className="text-[10px] text-[#3F3E20]/55 mt-0.5">
+                                em {formatDateCompact(don.confirmed_at)}
+                              </p>
+                            )}
+                          </td>
+                          <td
+                            className={`py-3.5 px-3 text-right font-extrabold whitespace-nowrap ${
+                              confirmed ? 'text-[#3F3E20]' : 'text-[#3F3E20]/50 italic'
+                            }`}
+                          >
+                            {formatCurrency(don.amount, don.currency || 'BRL')}
+                          </td>
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {confirmed ? (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    setConfirmModal({
+                                      title: 'Desfazer confirmação?',
+                                      message: `A oferta de ${formatCurrency(
+                                        don.amount,
+                                        don.currency || 'BRL'
+                                      )} (${
+                                        don.donor_name || 'Apoiador Anônimo'
+                                      }) voltará ao status Pendente e deixará de ser contabilizada até nova confirmação.`,
+                                      confirmLabel: 'Voltar para Pendente',
+                                      danger: false,
+                                      onConfirm: () => handleSetDonationConfirmation(don, false)
+                                    })
+                                  }
+                                  className="px-2.5 py-1.5 rounded-lg border border-[#C5C29F] bg-white hover:bg-[#F6F5EB] text-[#3F3E20] font-bold text-[11px] inline-flex items-center space-x-1 transition disabled:opacity-50"
+                                  title="Desfazer confirmação"
+                                >
+                                  <UndoIcon className="w-3.5 h-3.5" />
+                                  <span>Desfazer</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleSetDonationConfirmation(don, true)}
+                                  className="px-3 py-1.5 rounded-lg bg-[#777D45] hover:bg-[#3F3E20] text-white font-bold text-[11px] inline-flex items-center space-x-1 shadow-sm transition disabled:opacity-50"
+                                >
+                                  <CheckCircle className="w-3.5 h-3.5" />
+                                  <span>{isBusy ? 'Confirmando...' : 'Confirmar'}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmModal({
+                                    title: 'Excluir registro de oferta?',
+                                    message: `Deseja remover permanentemente o registro de ${formatCurrency(
+                                      don.amount,
+                                      don.currency || 'BRL'
+                                    )} (${don.donor_name || 'Apoiador Anônimo'})?`,
+                                    confirmLabel: 'Excluir',
+                                    danger: true,
+                                    onConfirm: () => handleDeleteDonation(don)
+                                  })
+                                }
+                                className="p-1.5 rounded-lg border border-[#C5C29F] hover:bg-red-50 hover:text-red-600 text-[#3F3E20]/70 transition"
+                                title="Excluir registro"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredDonations.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-[#3F3E20]/60">
-                          Nenhuma oferta registrada ainda.
+                        <td colSpan={7} className="py-10 text-center text-[#3F3E20]/60">
+                          {donationsList.length === 0
+                            ? 'Nenhuma oferta registrada ainda.'
+                            : 'Nenhuma oferta encontrada para os filtros selecionados.'}
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
+
+              <p className="text-[11px] text-[#3F3E20]/60 border-t border-[#C5C29F]/40 pt-3">
+                Valores em destaque cinza/itálico indicam registros ainda pendentes de conferência
+                e não entram no <strong>Total Confirmado</strong> nem no fechamento oficial do PDF.
+              </p>
             </div>
           )}
         </main>

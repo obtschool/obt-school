@@ -40,7 +40,9 @@ import {
   Clock,
   AlertTriangle,
   RefreshCw,
-  Copy
+  Copy,
+  Newspaper,
+  Smartphone
 } from 'lucide-react';
 
 // ============================================================================
@@ -48,6 +50,12 @@ import {
 // ============================================================================
 const SUPABASE_URL = 'https://buccswnrmghajttvwtro.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_hBC-cj5NFsF3CikfkTSqZA_ENFedRgs';
+
+// Links oficiais do SHEMA (Instagram e Aplicativo Oral Collector)
+const SHEMA_INSTAGRAM_HANDLE = '@shema.ywam';
+const SHEMA_INSTAGRAM_URL = 'https://www.instagram.com/shema.ywam/';
+const SHEMA_APP_ANDROID_URL = 'https://play.google.com/store/apps/details?id=com.shema.oralCollector';
+const SHEMA_APP_IOS_URL = 'https://apps.apple.com/es/app/oral-collector/id6759813650';
 
 // Utilitários de validação e segurança (evitam falhas em iframes/previews isolados)
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -175,6 +183,18 @@ const InstagramIcon = ({ className = 'w-4 h-4' }) => (
   </svg>
 );
 
+const PlayStoreIcon = ({ className = 'w-4 h-4' }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M3.609 1.814 13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92Zm10.89 10.893 2.302 2.302-10.937 6.333 8.635-8.635Zm3.199-3.198 2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.206 12l2.492-2.491ZM5.864 2.658 16.802 8.99l-2.303 2.303-8.635-8.635Z" />
+  </svg>
+);
+
+const AppleStoreIcon = ({ className = 'w-4 h-4' }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.68-.83 1.14-1.98 1.01-3.14-.98.04-2.17.65-2.87 1.48-.62.72-1.17 1.89-1.02 3.03 1.1.09 2.2-.55 2.88-1.37Z" />
+  </svg>
+);
+
 // ============================================================================
 // 3. ERROR BOUNDARY (protege contra telas em branco em caso de erro de renderização)
 // ============================================================================
@@ -237,7 +257,7 @@ const TRANSLATIONS = {
     view_admin: 'Painel Admin',
     tagline: 'ORAL BIBLICAL TRANSLATION • BY SHEMA',
     nav_shema: 'Base SHEMA',
-    nav_trilha: '10 Módulos',
+    nav_trilha: 'Módulos',
     nav_news: 'Notícias',
     nav_donate: 'Ofertar',
     btn_enter_platform: 'Acessar Treinamento',
@@ -253,9 +273,12 @@ const TRANSLATIONS = {
     stat_1: 'Módulos Sequenciais',
     stat_2: 'Memorização em Áudio',
     stat_3: 'Abas 1 a 5 de Coleta',
-    app_badge: 'Ferramenta de Coleta',
+    app_card_title: 'Aplicativo SHEMA — Oral Collector',
+    app_badge: 'Ferramenta SHEMA',
     app_desc:
-      'O módulo 3 ensina passo a passo como registrar histórias bíblicas orais, tratar a qualidade de som e categorizar taxonomias de campo.',
+      'O módulo 3 ensina passo a passo como usar o aplicativo Oral Collector do SHEMA para registrar histórias bíblicas orais, tratar a qualidade de som e categorizar taxonomias de campo.',
+    app_download_android: 'Android (Google Play)',
+    app_download_ios: 'iPhone (App Store)',
     cordel_card_title: 'Cordel Completo em Áudio',
     cordel_card_sub: 'Ferramenta de internalização diária',
     shema_tag: 'BASE PRINCIPAL DO PROJETO',
@@ -269,15 +292,17 @@ const TRANSLATIONS = {
     tripe_title: 'O Tripé da Metodologia OBT',
     tripe_1_title: 'Metodologia Pedagógica',
     tripe_1_desc: 'Manual do Aluno focado em gêneros discursivos e registros linguísticos.',
-    tripe_2_title: 'Ferramenta Tecnológica',
-    tripe_2_desc: 'Aplicativo próprio para gravação, edição e checagem de áudios em campo.',
+    tripe_2_title: 'Ferramenta Tecnológica (SHEMA)',
+    tripe_2_desc: 'Aplicativo Oral Collector do SHEMA para gravação, edição e checagem de áudios em campo.',
     tripe_3_title: 'Cordel & Internalização',
     tripe_3_desc: 'Recurso mnemônico em poesia popular para memorização diária da equipe.',
     trilha_tag: 'CURRÍCULO OBT',
     trilha_title: 'Trilha de Aprendizagem OBT',
     trilha_desc: 'Estrutura pedagógica sequencial para capacitação autônoma de missionários em campo.',
     insta_tag: 'NOTÍCIAS DE CAMPO',
-    insta_title: 'Projetos Ativos no Instagram @shemaywam',
+    insta_title: 'Projetos Ativos no Instagram @shema.ywam',
+    news_empty: 'Em breve novas notícias de campo serão publicadas aqui.',
+    news_read_more: 'Ver publicação',
     donate_tag: 'APOIE O MINISTÉRIO',
     donate_title: 'Invista na Tradução Bíblica Oral',
     donate_desc:
@@ -327,7 +352,7 @@ const TRANSLATIONS = {
     view_admin: 'Admin Panel',
     tagline: 'ORAL BIBLICAL TRANSLATION • BY SHEMA',
     nav_shema: 'SHEMA Base',
-    nav_trilha: '10 Modules',
+    nav_trilha: 'Modules',
     nav_news: 'News',
     nav_donate: 'Donate',
     btn_enter_platform: 'Access Training',
@@ -343,9 +368,12 @@ const TRANSLATIONS = {
     stat_1: 'Sequential Modules',
     stat_2: 'Audio Memorization',
     stat_3: 'Collection Tabs 1-5',
-    app_badge: 'Collection Tool',
+    app_card_title: 'SHEMA App — Oral Collector',
+    app_badge: 'SHEMA Tool',
     app_desc:
-      'Module 3 teaches step-by-step how to record oral biblical stories, manage sound quality, and classify field taxonomies.',
+      'Module 3 teaches step-by-step how to use SHEMA’s Oral Collector app to record oral biblical stories, manage sound quality, and classify field taxonomies.',
+    app_download_android: 'Android (Google Play)',
+    app_download_ios: 'iPhone (App Store)',
     cordel_card_title: 'Complete Cordel Audio',
     cordel_card_sub: 'Daily internalization tool',
     shema_tag: 'PROJECT CORE FOUNDATION',
@@ -359,15 +387,17 @@ const TRANSLATIONS = {
     tripe_title: 'The OBT Methodology Tripod',
     tripe_1_title: 'Pedagogical Methodology',
     tripe_1_desc: 'Student Manual focused on discourse genres and linguistic registers.',
-    tripe_2_title: 'Technological Tool',
-    tripe_2_desc: 'Dedicated app for field audio recording, editing, and checking.',
+    tripe_2_title: 'Technological Tool (SHEMA)',
+    tripe_2_desc: 'SHEMA’s Oral Collector app for field audio recording, editing, and checking.',
     tripe_3_title: 'Cordel & Internalization',
     tripe_3_desc: 'Mnemonic resource in popular poetry for daily team memorization.',
     trilha_tag: 'OBT CURRICULUM',
     trilha_title: 'OBT Learning Track',
     trilha_desc: 'Sequential pedagogical structure for autonomous field missionary training.',
     insta_tag: 'FIELD NEWS',
-    insta_title: 'Active Projects on Instagram @shemaywam',
+    insta_title: 'Active Projects on Instagram @shema.ywam',
+    news_empty: 'More field news will be published here soon.',
+    news_read_more: 'View post',
     donate_tag: 'SUPPORT THE MINISTRY',
     donate_title: 'Invest in Oral Biblical Translation',
     donate_desc:
@@ -598,6 +628,57 @@ const INITIAL_USERS = [
   { id: 'u2', full_name: 'Dr. Roberto Mendes', email: 'roberto@shema.org', ywam_base: 'SHEMA Global', role: 'teacher' }
 ];
 
+const INITIAL_NEWS = [
+  {
+    id: 'n1',
+    order_index: 1,
+    title_pt: 'Workshop OBT no campo',
+    title_en: 'OBT Workshop in the field',
+    summary_pt: 'Missionários locais concluindo a coleta do primeiro grupo de histórias narrativas.',
+    summary_en: 'Local missionaries completing collection of the first set of narrative stories.',
+    category_pt: 'Projeto Ativo',
+    category_en: 'Active Project',
+    badge_color: 'telha',
+    image_url: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&q=80&w=600',
+    external_url: SHEMA_INSTAGRAM_URL,
+    is_published: true
+  },
+  {
+    id: 'n2',
+    order_index: 2,
+    title_pt: 'Uso do Cordel em Áudio',
+    title_en: 'Using Audio Cordel',
+    summary_pt: '“A memorização em rima facilitou a retenção exegética de toda a equipe.”',
+    summary_en: '“Rhymed memorization made exegetical retention easier for the whole team.”',
+    category_pt: 'Depoimento',
+    category_en: 'Testimony',
+    badge_color: 'azul',
+    image_url: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&q=80&w=600',
+    external_url: SHEMA_INSTAGRAM_URL,
+    is_published: true
+  },
+  {
+    id: 'n3',
+    order_index: 3,
+    title_pt: 'Melhorias no App SHEMA (Oral Collector)',
+    title_en: 'Updates to the SHEMA App (Oral Collector)',
+    summary_pt: 'Novas ferramentas de edição rápida e filtragem de ruído para gravações de campo.',
+    summary_en: 'New quick-editing tools and noise filtering for field recordings.',
+    category_pt: 'Atualização',
+    category_en: 'Update',
+    badge_color: 'verde',
+    image_url: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=600',
+    external_url: SHEMA_APP_ANDROID_URL,
+    is_published: true
+  }
+];
+
+const getNewsBadgeClass = (color) => {
+  if (color === 'azul') return 'bg-[#89AAA3] text-[#3F3E20]';
+  if (color === 'verde') return 'bg-[#777D45] text-white';
+  return 'bg-[#BE4A01] text-white';
+};
+
 // ============================================================================
 // 6. COMPONENTE PRINCIPAL DE CONTEÚDO
 // ============================================================================
@@ -629,8 +710,8 @@ function AppContent() {
     ywam_base: ''
   });
 
-  // Painel Admin (Módulos, Aulas, PDFs e Usuários)
-  const [adminTab, setAdminTab] = useState('modules'); // 'modules' | 'users'
+  // Painel Admin (Módulos, Aulas, PDFs, Notícias e Usuários)
+  const [adminTab, setAdminTab] = useState('modules'); // 'modules' | 'news' | 'users'
   const [adminSelectedModuleId, setAdminSelectedModuleId] = useState(null);
   const [adminModuleSubTab, setAdminModuleSubTab] = useState('lessons'); // 'lessons' | 'info'
   const [isCreatingModule, setIsCreatingModule] = useState(false);
@@ -666,6 +747,24 @@ function AppContent() {
   const [savingAdmin, setSavingAdmin] = useState(false);
   const [usersList, setUsersList] = useState(INITIAL_USERS);
   const [userSearch, setUserSearch] = useState('');
+
+  // Notícias gerenciáveis (Landing Page & Painel Admin)
+  const [newsList, setNewsList] = useState(INITIAL_NEWS);
+  const [showNewsForm, setShowNewsForm] = useState(false);
+  const [editingNewsId, setEditingNewsId] = useState(null);
+  const [newsForm, setNewsForm] = useState({
+    order_index: 1,
+    title_pt: '',
+    title_en: '',
+    summary_pt: '',
+    summary_en: '',
+    category_pt: 'Projeto Ativo',
+    category_en: 'Active Project',
+    badge_color: 'telha',
+    image_url: '',
+    external_url: '',
+    is_published: true
+  });
 
   // LMS (Módulos, Aulas, Progresso por Módulo, Cordel, Q&A)
   const [lmsScreen, setLmsScreen] = useState('dashboard'); // 'dashboard' | 'classroom'
@@ -800,6 +899,22 @@ function AppContent() {
             );
           }
           setIsConnectedLive(true);
+        }
+
+        // 1.1. Notícias públicas (rascunhos também retornam para Admin autenticado)
+        try {
+          const newsRes = await fetch(
+            `${cleanUrl}/rest/v1/news?select=*&order=order_index.asc,created_at.desc`,
+            { headers }
+          );
+          if (newsRes.ok) {
+            const newsData = await newsRes.json();
+            if (Array.isArray(newsData)) {
+              setNewsList(newsData);
+            }
+          }
+        } catch {
+          // Mantém notícias iniciais enquanto a tabela public.news não estiver criada
         }
 
         // 2. Se houver usuário logado, valida sessão, sincroniza cargo (role), aulas, progresso e Q&A
@@ -1732,6 +1847,199 @@ function AppContent() {
   };
 
   // --------------------------------------------------------------------------
+  // GESTÃO ADMIN: NOTÍCIAS (TABELA `public.news`)
+  // --------------------------------------------------------------------------
+  const openCreateNews = () => {
+    const maxOrder = newsList.reduce((max, n) => Math.max(max, Number(n.order_index) || 0), 0);
+    setEditingNewsId(null);
+    setNewsForm({
+      order_index: maxOrder + 1,
+      title_pt: '',
+      title_en: '',
+      summary_pt: '',
+      summary_en: '',
+      category_pt: 'Projeto Ativo',
+      category_en: 'Active Project',
+      badge_color: 'telha',
+      image_url: '',
+      external_url: '',
+      is_published: true
+    });
+    setShowNewsForm(true);
+  };
+
+  const openEditNews = (item) => {
+    setEditingNewsId(item.id);
+    setNewsForm({
+      order_index: item.order_index || 1,
+      title_pt: item.title_pt || '',
+      title_en: item.title_en || '',
+      summary_pt: item.summary_pt || '',
+      summary_en: item.summary_en || '',
+      category_pt: item.category_pt || 'Notícia',
+      category_en: item.category_en || 'News',
+      badge_color: item.badge_color || 'telha',
+      image_url: item.image_url || '',
+      external_url: item.external_url || '',
+      is_published: item.is_published !== false
+    });
+    setShowNewsForm(true);
+  };
+
+  const handleSaveNews = async (e) => {
+    e.preventDefault();
+    if (!newsForm.title_pt.trim() || currentUser?.role !== 'admin') return;
+    setSavingAdmin(true);
+
+    const payload = {
+      order_index: Number(newsForm.order_index) || 1,
+      title_pt: newsForm.title_pt.trim(),
+      title_en: newsForm.title_en.trim() || newsForm.title_pt.trim(),
+      summary_pt: newsForm.summary_pt.trim(),
+      summary_en: newsForm.summary_en.trim() || newsForm.summary_pt.trim(),
+      category_pt: newsForm.category_pt.trim() || 'Notícia',
+      category_en: newsForm.category_en.trim() || newsForm.category_pt.trim() || 'News',
+      badge_color: newsForm.badge_color || 'telha',
+      image_url: newsForm.image_url.trim(),
+      external_url: newsForm.external_url.trim(),
+      is_published: Boolean(newsForm.is_published)
+    };
+
+    try {
+      if (editingNewsId) {
+        if (sessionToken && isUuid(editingNewsId)) {
+          const cleanUrl = SUPABASE_URL.replace(/\/$/, '');
+          const res = await fetch(`${cleanUrl}/rest/v1/news?id=eq.${editingNewsId}`, {
+            method: 'PATCH',
+            headers: buildHeaders(sessionToken, {
+              'Content-Type': 'application/json',
+              Prefer: 'return=minimal'
+            }),
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(
+              res.status === 404 || err.code === 'PGRST205'
+                ? 'Tabela "news" não encontrada no Supabase. Execute o script supabase_update_news.sql.'
+                : err.message || 'Erro ao atualizar a notícia.'
+            );
+          }
+        }
+
+        setNewsList((prev) =>
+          prev
+            .map((n) => (n.id === editingNewsId ? { ...n, ...payload } : n))
+            .sort((a, b) => (Number(a.order_index) || 0) - (Number(b.order_index) || 0))
+        );
+        notify('Notícia atualizada com sucesso!');
+      } else {
+        let createdItem = { id: `n-${Date.now()}`, ...payload };
+        if (sessionToken && isUuid(currentUser.id)) {
+          const cleanUrl = SUPABASE_URL.replace(/\/$/, '');
+          const res = await fetch(`${cleanUrl}/rest/v1/news`, {
+            method: 'POST',
+            headers: buildHeaders(sessionToken, {
+              'Content-Type': 'application/json',
+              Prefer: 'return=representation'
+            }),
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(
+              res.status === 404 || err.code === 'PGRST205'
+                ? 'Tabela "news" não encontrada no Supabase. Execute o script supabase_update_news.sql.'
+                : err.message || 'Erro ao publicar a notícia.'
+            );
+          }
+          const data = await res.json();
+          if (data?.[0]) createdItem = data[0];
+        }
+
+        setNewsList((prev) =>
+          [...prev, createdItem].sort((a, b) => (Number(a.order_index) || 0) - (Number(b.order_index) || 0))
+        );
+        notify('Nova notícia publicada!');
+      }
+
+      setShowNewsForm(false);
+      setEditingNewsId(null);
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSavingAdmin(false);
+    }
+  };
+
+  const handleToggleNewsPublish = async (item) => {
+    if (currentUser?.role !== 'admin') return;
+    const nextPublished = item.is_published === false;
+
+    if (sessionToken && isUuid(item.id)) {
+      try {
+        const cleanUrl = SUPABASE_URL.replace(/\/$/, '');
+        const res = await fetch(`${cleanUrl}/rest/v1/news?id=eq.${item.id}`, {
+          method: 'PATCH',
+          headers: buildHeaders(sessionToken, {
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal'
+          }),
+          body: JSON.stringify({ is_published: nextPublished })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(
+            res.status === 404 || err.code === 'PGRST205'
+              ? 'Execute o script supabase_update_news.sql no Supabase para salvar alterações.'
+              : err.message || 'Erro ao alterar visibilidade da notícia.'
+          );
+        }
+      } catch (err) {
+        notify(err.message, 'error');
+        return;
+      }
+    }
+
+    setNewsList((prev) => prev.map((n) => (n.id === item.id ? { ...n, is_published: nextPublished } : n)));
+    notify(nextPublished ? 'Notícia publicada na página inicial!' : 'Notícia movida para rascunho.');
+  };
+
+  const handleDeleteNews = (item) => {
+    setConfirmModal({
+      title: 'Excluir Notícia',
+      message: `Deseja realmente excluir "${item.title_pt}"? Esta ação não pode ser desfeita.`,
+      onConfirm: async () => {
+        if (sessionToken && isUuid(item.id)) {
+          try {
+            const cleanUrl = SUPABASE_URL.replace(/\/$/, '');
+            const res = await fetch(`${cleanUrl}/rest/v1/news?id=eq.${item.id}`, {
+              method: 'DELETE',
+              headers: buildHeaders(sessionToken)
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.message || 'Erro ao excluir notícia.');
+            }
+          } catch (err) {
+            notify(err.message, 'error');
+            setConfirmModal(null);
+            return;
+          }
+        }
+
+        setNewsList((prev) => prev.filter((n) => n.id !== item.id));
+        if (editingNewsId === item.id) {
+          setShowNewsForm(false);
+          setEditingNewsId(null);
+        }
+        setConfirmModal(null);
+        notify('Notícia excluída com sucesso.');
+      }
+    });
+  };
+
+  // --------------------------------------------------------------------------
   // OFERTAS / DOAÇÕES (sem alert())
   // --------------------------------------------------------------------------
   const handleConfirmDonation = async (e) => {
@@ -1797,6 +2105,14 @@ function AppContent() {
   const visibleLessons = useMemo(
     () => (isAdmin ? lessons : lessons.filter((l) => l.is_published !== false)),
     [lessons, isAdmin]
+  );
+
+  const visibleNews = useMemo(
+    () =>
+      (isAdmin ? newsList : newsList.filter((n) => n.is_published !== false))
+        .slice()
+        .sort((a, b) => (Number(a.order_index) || 0) - (Number(b.order_index) || 0)),
+    [newsList, isAdmin]
   );
 
   const getModuleStats = useCallback(
@@ -2090,7 +2406,7 @@ function AppContent() {
                     <p className="text-xs font-bold text-[#3F3E20]/70 mt-0.5">{t.stat_2}</p>
                   </div>
                   <div>
-                    <p className="text-2xl font-extrabold text-[#3F3E20]">App RV</p>
+                    <p className="text-2xl font-extrabold text-[#3F3E20]">App SHEMA</p>
                     <p className="text-xs font-bold text-[#3F3E20]/70 mt-0.5">{t.stat_3}</p>
                   </div>
                 </div>
@@ -2098,22 +2414,22 @@ function AppContent() {
 
               <div className="lg:col-span-5">
                 <div className="bg-white p-6 rounded-2xl shadow-xl border border-[#C5C29F]/60 space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#C5C29F]/40 pb-3">
+                  <div className="flex items-center justify-between border-b border-[#C5C29F]/40 pb-3 gap-2">
                     <div className="flex items-center space-x-2">
-                      <span className="w-3 h-3 rounded-full bg-[#BE4A01]" />
+                      <Smartphone className="w-4 h-4 text-[#BE4A01] shrink-0" />
                       <span className="font-bold text-xs text-[#3F3E20] uppercase tracking-wider">
-                        Aplicativo OBT
+                        {t.app_card_title}
                       </span>
                     </div>
-                    <span className="bg-[#777D45]/20 text-[#3F3E20] text-[10px] font-bold px-2 py-0.5 rounded">
+                    <span className="bg-[#777D45]/20 text-[#3F3E20] text-[10px] font-bold px-2 py-0.5 rounded shrink-0">
                       {t.app_badge}
                     </span>
                   </div>
 
-                  <div className="p-4 bg-[#F6F5EB] rounded-xl border border-[#C5C29F]/40 space-y-2">
+                  <div className="p-4 bg-[#F6F5EB] rounded-xl border border-[#C5C29F]/40 space-y-3">
                     <div className="flex items-center justify-between text-xs font-bold text-[#3F3E20]">
                       <span>Abas 1 a 5: Gravação & Edição</span>
-                      <span className="text-[#BE4A01] font-mono">Audio HD</span>
+                      <span className="text-[#BE4A01] font-mono">Oral Collector</span>
                     </div>
                     <p
                       className="text-xs text-[#3F3E20]/80 leading-relaxed"
@@ -2121,6 +2437,26 @@ function AppContent() {
                     >
                       {t.app_desc}
                     </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                      <a
+                        href={SHEMA_APP_ANDROID_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-[#3F3E20] hover:bg-[#BE4A01] text-[#F6F5EB] px-3 py-2.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center space-x-2 shadow-sm"
+                      >
+                        <PlayStoreIcon className="w-4 h-4 shrink-0" />
+                        <span>{t.app_download_android}</span>
+                      </a>
+                      <a
+                        href={SHEMA_APP_IOS_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-white hover:bg-[#3F3E20] text-[#3F3E20] hover:text-[#F6F5EB] border border-[#3F3E20]/40 px-3 py-2.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center space-x-2 shadow-sm"
+                      >
+                        <AppleStoreIcon className="w-4 h-4 shrink-0" />
+                        <span>{t.app_download_ios}</span>
+                      </a>
+                    </div>
                   </div>
 
                   <div className="p-4 bg-[#3F3E20] text-[#F6F5EB] rounded-xl flex items-center justify-between gap-3">
@@ -2211,9 +2547,31 @@ function AppContent() {
                     <span className="w-6 h-6 rounded-full bg-[#89AAA3] text-[#3F3E20] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                       2
                     </span>
-                    <div>
-                      <h5 className="font-bold text-sm">{t.tripe_2_title}</h5>
-                      <p className="text-xs text-[#C5C29F]/85 mt-1">{t.tripe_2_desc}</p>
+                    <div className="space-y-2">
+                      <div>
+                        <h5 className="font-bold text-sm">{t.tripe_2_title}</h5>
+                        <p className="text-xs text-[#C5C29F]/85 mt-1">{t.tripe_2_desc}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={SHEMA_APP_ANDROID_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center space-x-1.5 bg-[#BE4A01] hover:bg-[#9E3B00] text-white px-3 py-1.5 rounded-lg text-[11px] font-bold transition"
+                        >
+                          <PlayStoreIcon className="w-3.5 h-3.5" />
+                          <span>{t.app_download_android}</span>
+                        </a>
+                        <a
+                          href={SHEMA_APP_IOS_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center space-x-1.5 bg-white/10 hover:bg-white/20 text-[#F6F5EB] border border-[#C5C29F]/40 px-3 py-1.5 rounded-lg text-[11px] font-bold transition"
+                        >
+                          <AppleStoreIcon className="w-3.5 h-3.5" />
+                          <span>{t.app_download_ios}</span>
+                        </a>
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-start space-x-3">
@@ -2266,14 +2624,15 @@ function AppContent() {
                         {lang === 'pt' ? mod.title_pt : mod.title_en}
                       </h4>
                       <p
-                        className="text-[11px] text-[#3F3E20]/70 mt-2 line-clamp-3"
+                        className="text-[11px] text-[#3F3E20]/70 mt-2 line-clamp-3 leading-relaxed"
                         style={{ fontFamily: "'Merriweather', serif" }}
                       >
                         {lang === 'pt' ? mod.description_pt : mod.description_en}
                       </p>
                     </div>
-                    <span className="inline-flex items-center text-[11px] font-bold text-[#BE4A01]">
-                      {lang === 'pt' ? 'Acessar' : 'Open'} <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                    <span className="text-[11px] font-bold text-[#BE4A01] inline-flex items-center space-x-1 pt-2 border-t border-[#C5C29F]/30">
+                      <span>{lang === 'pt' ? 'Abrir módulo' : 'Open module'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </button>
                 ))}
@@ -2281,7 +2640,7 @@ function AppContent() {
             </div>
           </section>
 
-          {/* Feed Instagram SHEMA */}
+          {/* Feed Instagram SHEMA / Notícias Gerenciáveis */}
           <section id="instagram" className="py-20 bg-[#F6F5EB]">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col sm:flex-row justify-between items-center mb-10 gap-3">
@@ -2297,74 +2656,90 @@ function AppContent() {
                   </h2>
                 </div>
                 <a
-                  href="https://www.instagram.com/shemaywam/"
+                  href={SHEMA_INSTAGRAM_URL}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-xs font-bold text-[#BE4A01] hover:underline flex items-center space-x-1.5"
                 >
                   <InstagramIcon className="w-4 h-4" />
-                  <span>@shemaywam</span>
+                  <span>{SHEMA_INSTAGRAM_HANDLE}</span>
                 </a>
               </div>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                <div className="bg-white rounded-2xl border border-[#C5C29F]/60 overflow-hidden shadow-sm">
-                  <div className="h-44 bg-[#3F3E20] relative overflow-hidden">
-                    <img
-                      src="https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&q=80&w=600"
-                      alt="Workshop OBT"
-                      className="w-full h-full object-cover opacity-80"
-                    />
-                    <span className="absolute top-3 right-3 bg-[#BE4A01] text-white text-[10px] font-bold px-2 py-0.5 rounded">
-                      Projeto Ativo
-                    </span>
-                  </div>
-                  <div className="p-5 space-y-1.5">
-                    <h4 className="font-bold text-sm text-[#3F3E20]">Workshop OBT no campo</h4>
-                    <p className="text-xs text-[#3F3E20]/70" style={{ fontFamily: "'Merriweather', serif" }}>
-                      Missionários locais concluindo a coleta do primeiro grupo de histórias narrativas.
-                    </p>
-                  </div>
+              {visibleNews.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-[#C5C29F] p-10 text-center">
+                  <Newspaper className="w-8 h-8 mx-auto text-[#C5C29F] mb-2" />
+                  <p className="text-xs text-[#3F3E20]/70" style={{ fontFamily: "'Merriweather', serif" }}>
+                    {t.news_empty}
+                  </p>
                 </div>
-
-                <div className="bg-white rounded-2xl border border-[#C5C29F]/60 overflow-hidden shadow-sm">
-                  <div className="h-44 bg-[#3F3E20] relative overflow-hidden">
-                    <img
-                      src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&q=80&w=600"
-                      alt="Cordel em Áudio"
-                      className="w-full h-full object-cover opacity-80"
-                    />
-                    <span className="absolute top-3 right-3 bg-[#89AAA3] text-[#3F3E20] text-[10px] font-bold px-2 py-0.5 rounded">
-                      Depoimento
-                    </span>
-                  </div>
-                  <div className="p-5 space-y-1.5">
-                    <h4 className="font-bold text-sm text-[#3F3E20]">Uso do Cordel em Áudio</h4>
-                    <p className="text-xs text-[#3F3E20]/70" style={{ fontFamily: "'Merriweather', serif" }}>
-                      “A memorização em rima facilitou a retenção exegética de toda a equipe.”
-                    </p>
-                  </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {visibleNews.map((item) => {
+                    const hasImage = isSafeHttpUrl(item.image_url);
+                    const hasLink = isSafeHttpUrl(item.external_url);
+                    return (
+                      <article
+                        key={item.id}
+                        className="bg-white rounded-2xl border border-[#C5C29F]/60 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="h-44 bg-[#3F3E20] relative overflow-hidden flex items-center justify-center">
+                            {hasImage ? (
+                              <img
+                                src={item.image_url}
+                                alt={lang === 'pt' ? item.title_pt : item.title_en}
+                                className="w-full h-full object-cover opacity-85"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
+                            ) : (
+                              <Newspaper className="w-10 h-10 text-[#C5C29F]/50" />
+                            )}
+                            {item.is_published === false && (
+                              <span className="absolute top-3 left-3 bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded">
+                                Rascunho
+                              </span>
+                            )}
+                            <span
+                              className={`absolute top-3 right-3 text-[10px] font-bold px-2.5 py-0.5 rounded ${getNewsBadgeClass(
+                                item.badge_color
+                              )}`}
+                            >
+                              {lang === 'pt' ? item.category_pt : item.category_en || item.category_pt}
+                            </span>
+                          </div>
+                          <div className="p-5 space-y-2">
+                            <h4 className="font-bold text-sm text-[#3F3E20]">
+                              {lang === 'pt' ? item.title_pt : item.title_en || item.title_pt}
+                            </h4>
+                            <p
+                              className="text-xs text-[#3F3E20]/70 leading-relaxed"
+                              style={{ fontFamily: "'Merriweather', serif" }}
+                            >
+                              {lang === 'pt' ? item.summary_pt : item.summary_en || item.summary_pt}
+                            </p>
+                          </div>
+                        </div>
+                        {hasLink && (
+                          <div className="px-5 pb-4">
+                            <a
+                              href={item.external_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center space-x-1 text-xs font-bold text-[#BE4A01] hover:underline"
+                            >
+                              <span>{t.news_read_more}</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
                 </div>
-
-                <div className="bg-white rounded-2xl border border-[#C5C29F]/60 overflow-hidden shadow-sm">
-                  <div className="h-44 bg-[#3F3E20] relative overflow-hidden">
-                    <img
-                      src="https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=600"
-                      alt="Atualização OBT"
-                      className="w-full h-full object-cover opacity-80"
-                    />
-                    <span className="absolute top-3 right-3 bg-[#777D45] text-white text-[10px] font-bold px-2 py-0.5 rounded">
-                      Atualização
-                    </span>
-                  </div>
-                  <div className="p-5 space-y-1.5">
-                    <h4 className="font-bold text-sm text-[#3F3E20]">Melhorias no App OBT</h4>
-                    <p className="text-xs text-[#3F3E20]/70" style={{ fontFamily: "'Merriweather', serif" }}>
-                      Novas ferramentas de edição rápida e filtragem de ruído para gravações de campo.
-                    </p>
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           </section>
 
@@ -2525,9 +2900,9 @@ function AppContent() {
 
               <div className="flex items-center space-x-4">
                 <a
-                  href="https://www.instagram.com/shemaywam/"
+                  href={SHEMA_INSTAGRAM_URL}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-[#C5C29F] hover:text-white transition"
                   aria-label="Instagram SHEMA"
                 >
@@ -3388,10 +3763,10 @@ function AppContent() {
               </span>
               <h2 className="text-xl font-extrabold text-[#3F3E20]">Painel de Controle & Permissões</h2>
               <p className="text-xs text-[#3F3E20]/70 mt-1">
-                Gerencie cada módulo separadamente (dados, cordel, aulas e PDFs) e defina os níveis de acesso dos usuários.
+                Gerencie módulos (dados, cordel, aulas e PDFs), notícias da página inicial e níveis de acesso dos usuários.
               </p>
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setAdminTab('modules')}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 transition ${
@@ -3402,6 +3777,17 @@ function AppContent() {
               >
                 <FolderOpen className="w-4 h-4" />
                 <span>Gerenciar Módulos</span>
+              </button>
+              <button
+                onClick={() => setAdminTab('news')}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 transition ${
+                  adminTab === 'news'
+                    ? 'bg-[#BE4A01] text-white shadow'
+                    : 'bg-[#F6F5EB] text-[#3F3E20] border border-[#C5C29F]'
+                }`}
+              >
+                <Newspaper className="w-4 h-4" />
+                <span>Notícias ({newsList.length})</span>
               </button>
               <button
                 onClick={() => setAdminTab('users')}
@@ -4184,6 +4570,308 @@ function AppContent() {
                 </div>
               )}
             </>
+          )}
+
+          {adminTab === 'news' && (
+            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#C5C29F]/70 shadow-md space-y-6">
+              <div className="flex flex-wrap justify-between items-center gap-4 border-b border-[#C5C29F]/40 pb-4">
+                <div>
+                  <h3 className="font-bold text-base text-[#3F3E20]">
+                    Gerenciar Notícias & Projetos Ativos ({newsList.length})
+                  </h3>
+                  <p className="text-xs text-[#3F3E20]/70">
+                    Os itens publicados aparecem automaticamente na seção <strong>Notícias</strong> da página inicial (Instagram {SHEMA_INSTAGRAM_HANDLE}).
+                  </p>
+                </div>
+                <button
+                  onClick={openCreateNews}
+                  className="bg-[#BE4A01] hover:bg-[#9E3B00] text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 shadow transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Nova Notícia</span>
+                </button>
+              </div>
+
+              {showNewsForm && (
+                <form
+                  onSubmit={handleSaveNews}
+                  className="p-6 rounded-2xl border-2 border-[#BE4A01]/40 bg-[#F6F5EB] space-y-4"
+                >
+                  <div className="flex justify-between items-center border-b border-[#C5C29F]/50 pb-2">
+                    <h4 className="font-bold text-sm text-[#3F3E20]">
+                      {editingNewsId ? 'Editar Notícia' : 'Publicar Nova Notícia'}
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNewsForm(false);
+                        setEditingNewsId(null);
+                      }}
+                      className="text-[#3F3E20]/60 hover:text-[#3F3E20]"
+                      aria-label="Fechar formulário"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid sm:grid-cols-4 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">Ordem</label>
+                      <input
+                        type="number"
+                        min={1}
+                        required
+                        value={newsForm.order_index}
+                        onChange={(e) => setNewsForm({ ...newsForm, order_index: e.target.value })}
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">Cor do Selo</label>
+                      <select
+                        value={newsForm.badge_color}
+                        onChange={(e) => setNewsForm({ ...newsForm, badge_color: e.target.value })}
+                        className="w-full p-2.5 text-xs font-bold rounded-xl border border-[#C5C29F] bg-white text-[#3F3E20]"
+                      >
+                        <option value="telha">Telha (Projeto)</option>
+                        <option value="azul">Azul Shemá (Depoimento)</option>
+                        <option value="verde">Verde Claro (Atualização)</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2 flex items-end pb-2">
+                      <label className="flex items-center space-x-2 text-xs font-bold text-[#3F3E20] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={newsForm.is_published}
+                          onChange={(e) => setNewsForm({ ...newsForm, is_published: e.target.checked })}
+                          className="w-4 h-4 accent-[#BE4A01]"
+                        />
+                        <span>Notícia publicada (visível na página inicial)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">Título (PT) *</label>
+                      <input
+                        type="text"
+                        required
+                        value={newsForm.title_pt}
+                        onChange={(e) => setNewsForm({ ...newsForm, title_pt: e.target.value })}
+                        placeholder="Ex: Workshop OBT no campo"
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">Título (EN)</label>
+                      <input
+                        type="text"
+                        value={newsForm.title_en}
+                        onChange={(e) => setNewsForm({ ...newsForm, title_en: e.target.value })}
+                        placeholder="Ex: OBT Workshop in the field"
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">Selo / Categoria (PT)</label>
+                      <input
+                        type="text"
+                        value={newsForm.category_pt}
+                        onChange={(e) => setNewsForm({ ...newsForm, category_pt: e.target.value })}
+                        placeholder="Ex: Projeto Ativo"
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">Selo / Categoria (EN)</label>
+                      <input
+                        type="text"
+                        value={newsForm.category_en}
+                        onChange={(e) => setNewsForm({ ...newsForm, category_en: e.target.value })}
+                        placeholder="Ex: Active Project"
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">Resumo (PT)</label>
+                      <textarea
+                        rows={3}
+                        value={newsForm.summary_pt}
+                        onChange={(e) => setNewsForm({ ...newsForm, summary_pt: e.target.value })}
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">Resumo (EN)</label>
+                      <textarea
+                        rows={3}
+                        value={newsForm.summary_en}
+                        onChange={(e) => setNewsForm({ ...newsForm, summary_en: e.target.value })}
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">
+                        URL da Imagem (Capa)
+                      </label>
+                      <input
+                        type="text"
+                        value={newsForm.image_url}
+                        onChange={(e) => setNewsForm({ ...newsForm, image_url: e.target.value })}
+                        placeholder="https://..."
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#3F3E20] mb-1">
+                        Link Externo (ex.: post do Instagram)
+                      </label>
+                      <input
+                        type="text"
+                        value={newsForm.external_url}
+                        onChange={(e) => setNewsForm({ ...newsForm, external_url: e.target.value })}
+                        placeholder={SHEMA_INSTAGRAM_URL}
+                        className="w-full p-2.5 text-xs rounded-xl border border-[#C5C29F] bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {isSafeHttpUrl(newsForm.image_url) && (
+                    <div className="h-32 w-full sm:w-56 rounded-xl overflow-hidden border border-[#C5C29F] bg-[#3F3E20]">
+                      <img
+                        src={newsForm.image_url}
+                        alt="Pré-visualização"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNewsForm(false);
+                        setEditingNewsId(null);
+                      }}
+                      className="px-4 py-2.5 rounded-xl border border-[#C5C29F] bg-white text-xs font-bold text-[#3F3E20]"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingAdmin}
+                      className="px-5 py-2.5 bg-[#BE4A01] hover:bg-[#9E3B00] text-white rounded-xl text-xs font-bold flex items-center space-x-2"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>
+                        {savingAdmin ? 'Salvando...' : editingNewsId ? 'Salvar Notícia' : 'Publicar Notícia'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {newsList.length === 0 ? (
+                <div className="p-8 rounded-2xl border border-dashed border-[#C5C29F] text-center bg-[#F6F5EB] space-y-1">
+                  <p className="text-xs font-bold text-[#3F3E20]">Nenhuma notícia cadastrada ainda.</p>
+                  <p className="text-[11px] text-[#3F3E20]/70">
+                    Clique em &quot;Nova Notícia&quot; acima para publicar o primeiro destaque na página inicial.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {newsList
+                    .slice()
+                    .sort((a, b) => (Number(a.order_index) || 0) - (Number(b.order_index) || 0))
+                    .map((item) => {
+                      const published = item.is_published !== false;
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-[#C5C29F]/60 bg-[#F6F5EB] overflow-hidden flex flex-col justify-between"
+                        >
+                          <div>
+                            <div className="h-32 bg-[#3F3E20] relative overflow-hidden flex items-center justify-center">
+                              {isSafeHttpUrl(item.image_url) ? (
+                                <img
+                                  src={item.image_url}
+                                  alt={item.title_pt}
+                                  className="w-full h-full object-cover opacity-80"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                  }}
+                                />
+                              ) : (
+                                <Newspaper className="w-8 h-8 text-[#C5C29F]/50" />
+                              )}
+                              <span
+                                className={`absolute top-2.5 right-2.5 text-[10px] font-bold px-2 py-0.5 rounded ${getNewsBadgeClass(
+                                  item.badge_color
+                                )}`}
+                              >
+                                {item.category_pt}
+                              </span>
+                              <span
+                                className={`absolute top-2.5 left-2.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
+                                  published
+                                    ? 'bg-emerald-100 text-emerald-900'
+                                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                                }`}
+                              >
+                                {published ? 'Publicada' : 'Rascunho'}
+                              </span>
+                            </div>
+                            <div className="p-4 space-y-1.5">
+                              <span className="text-[10px] font-extrabold text-[#BE4A01] uppercase">
+                                Ordem #{item.order_index || 1}
+                              </span>
+                              <h4 className="font-bold text-sm text-[#3F3E20]">{item.title_pt}</h4>
+                              <p className="text-[11px] text-[#3F3E20]/70 line-clamp-2">{item.summary_pt}</p>
+                            </div>
+                          </div>
+
+                          <div className="px-4 pb-4 pt-2 border-t border-[#C5C29F]/40 flex items-center gap-2">
+                            <button
+                              onClick={() => openEditNews(item)}
+                              className="flex-1 py-2 px-3 bg-[#3F3E20] hover:bg-[#BE4A01] text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>Editar</span>
+                            </button>
+                            <button
+                              onClick={() => handleToggleNewsPublish(item)}
+                              className="p-2 rounded-xl border border-[#C5C29F] bg-white hover:bg-[#C5C29F]/30 text-[#3F3E20]"
+                              title={published ? 'Ocultar notícia' : 'Publicar notícia'}
+                            >
+                              {published ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                            </button>
+                            <button
+                              onClick={() => handleDeleteNews(item)}
+                              className="p-2 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-600"
+                              title="Excluir notícia"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
           )}
 
           {adminTab === 'users' && (

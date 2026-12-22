@@ -43,7 +43,7 @@ import {
   Video,
   X
 } from 'lucide-react';
-
+import AdminDonationsTab from './components/AdminDonationsTab';
 // ============================================================================
 // CONFIGURAÇÃO DO SUPABASE (SEM import.meta PARA COMPATIBILIDADE UNIVERSAL)
 // ============================================================================
@@ -5830,64 +5830,14 @@ function ObtPlatformApp() {
 
           {/* ABA: OFERTAS */}
           {adminTab === 'donations' && (
-            <div className="bg-white rounded-2xl border border-[#C5C29F]/70 p-6 shadow-sm space-y-5">
-              <div className="flex flex-wrap justify-between items-center gap-4">
-                <div>
-                  <h2 className="text-base font-extrabold text-[#3F3E20]">
-                    Histórico de Ofertas Registradas
-                  </h2>
-                  <p className="text-xs text-[#3F3E20]/65">
-                    Registros enviados pelo formulário da Landing Page.
-                  </p>
-                </div>
-                <div className="bg-[#3F3E20] text-[#F6F5EB] px-5 py-3 rounded-xl text-right">
-                  <p className="text-[10px] uppercase font-bold text-[#C5C29F]">Total Registrado</p>
-                  <p className="text-xl font-extrabold">{formatCurrency(totalDonations, 'BRL')}</p>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-[#C5C29F]/60 text-[#3F3E20]/70 uppercase text-[10px]">
-                      <th className="py-3 px-3">Apoiador</th>
-                      <th className="py-3 px-3">E-mail</th>
-                      <th className="py-3 px-3">Valor</th>
-                      <th className="py-3 px-3">Método</th>
-                      <th className="py-3 px-3">Data</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#C5C29F]/30">
-                    {donationsList.map((don) => (
-                      <tr key={don.id}>
-                        <td className="py-3 px-3 font-bold text-[#3F3E20]">
-                          {don.donor_name || 'Apoiador Anônimo'}
-                        </td>
-                        <td className="py-3 px-3 text-[#3F3E20]/70">{don.donor_email || '—'}</td>
-                        <td className="py-3 px-3 font-bold text-[#BE4A01]">
-                          {formatCurrency(don.amount, don.currency || 'BRL')}
-                        </td>
-                        <td className="py-3 px-3 uppercase font-bold text-[10px]">
-                          {don.payment_method || 'pix'}
-                        </td>
-                        <td className="py-3 px-3 text-[#3F3E20]/60">
-                          {formatDateShort(don.created_at, lang)}
-                        </td>
-                      </tr>
-                    ))}
-                    {donationsList.length === 0 && (
-                      <tr>
-                        <td colSpan={5} className="py-8 text-center text-[#3F3E20]/60">
-                          Nenhuma oferta registrada ainda.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </main>
+            <AdminDonationsTab donations={donationsList}
+             onDonationsChange={setDonationsList}
+             supabaseUrl={SUPABASE_URL}
+            supabaseAnonKey={SUPABASE_ANON_KEY}
+            sessionToken={sessionToken}
+            currentUser={currentUser}
+            lang={lang}
+            notify={notify} />
       )}
 
       {/* ================================================================= */}

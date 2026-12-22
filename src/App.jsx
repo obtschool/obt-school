@@ -412,9 +412,8 @@ const CameraIcon = ({ className = 'w-4 h-4' }) => (
 const ObtLogo = ({ dark = false, compact = false }) => (
   <div className="flex items-center space-x-2.5 select-none">
     <div
-      className={`${
-        compact ? 'w-9 h-9 rounded-xl' : 'w-11 h-11 rounded-xl'
-      } bg-[#3F3E20] border border-[#C5C29F]/40 flex items-center justify-center p-1.5 shadow-sm shrink-0`}
+      className={`${compact ? 'w-9 h-9 rounded-xl' : 'w-11 h-11 rounded-xl'
+        } bg-[#3F3E20] border border-[#C5C29F]/40 flex items-center justify-center p-1.5 shadow-sm shrink-0`}
     >
       <svg viewBox="0 0 100 100" className="w-full h-full" aria-hidden="true">
         <path
@@ -458,9 +457,8 @@ const ObtLogo = ({ dark = false, compact = false }) => (
     <div className="leading-none">
       <div className="flex items-center space-x-1.5">
         <span
-          className={`font-extrabold tracking-tight ${
-            compact ? 'text-lg' : 'text-xl'
-          } ${dark ? 'text-[#F6F5EB]' : 'text-[#3F3E20]'}`}
+          className={`font-extrabold tracking-tight ${compact ? 'text-lg' : 'text-xl'
+            } ${dark ? 'text-[#F6F5EB]' : 'text-[#3F3E20]'}`}
         >
           OBT
         </span>
@@ -470,9 +468,8 @@ const ObtLogo = ({ dark = false, compact = false }) => (
       </div>
       {!compact && (
         <span
-          className={`text-[9px] font-bold tracking-[0.16em] uppercase block mt-1 ${
-            dark ? 'text-[#C5C29F]' : 'text-[#BE4A01]'
-          }`}
+          className={`text-[9px] font-bold tracking-[0.16em] uppercase block mt-1 ${dark ? 'text-[#C5C29F]' : 'text-[#BE4A01]'
+            }`}
         >
           Oral Biblical Translation
         </span>
@@ -500,9 +497,8 @@ const UserAvatar = ({ src = '', name = '', size = 'md', className = '' }) => {
 
   return (
     <div
-      className={`${
-        sizeMap[size] || sizeMap.md
-      } rounded-full bg-[#3F3E20] text-[#F6F5EB] font-bold flex items-center justify-center shrink-0 shadow overflow-hidden border border-[#C5C29F]/70 ${className}`}
+      className={`${sizeMap[size] || sizeMap.md
+        } rounded-full bg-[#3F3E20] text-[#F6F5EB] font-bold flex items-center justify-center shrink-0 shadow overflow-hidden border border-[#C5C29F]/70 ${className}`}
     >
       {validSrc && !failed ? (
         <img
@@ -1245,8 +1241,7 @@ function ObtPlatformApp() {
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           notify(
-            `Aviso ao ler tabela profiles (${res.status}): ${
-              err.message || err.hint || 'Verifique as permissões SQL.'
+            `Aviso ao ler tabela profiles (${res.status}): ${err.message || err.hint || 'Verifique as permissões SQL.'
             }`,
             'error'
           );
@@ -1865,10 +1860,10 @@ function ObtPlatformApp() {
         const err = await uploadRes.json().catch(() => ({}));
         throw new Error(
           err.message ||
-            err.error ||
-            (lang === 'pt'
-              ? 'Bucket "avatars" não encontrado no Storage. Execute o schema atualizado ou cole uma URL de imagem.'
-              : 'Storage bucket "avatars" not found. Run the updated schema or paste an image URL.')
+          err.error ||
+          (lang === 'pt'
+            ? 'Bucket "avatars" não encontrado no Storage. Execute o schema atualizado ou cole uma URL de imagem.'
+            : 'Storage bucket "avatars" not found. Run the updated schema or paste an image URL.')
         );
       }
 
@@ -2009,8 +2004,8 @@ function ObtPlatformApp() {
           ? 'Aula marcada como concluída!'
           : 'Lesson marked as completed!'
         : lang === 'pt'
-        ? 'Aula reaberta como em andamento.'
-        : 'Lesson reopened as in progress.'
+          ? 'Aula reaberta como em andamento.'
+          : 'Lesson reopened as in progress.'
     );
   };
 
@@ -2028,8 +2023,8 @@ function ObtPlatformApp() {
           ? 'Dinâmica prática concluída!'
           : 'Practical exercise completed!'
         : lang === 'pt'
-        ? 'Dinâmica desmarcada.'
-        : 'Exercise unmarked.'
+          ? 'Dinâmica desmarcada.'
+          : 'Exercise unmarked.'
     );
   };
 
@@ -3037,11 +3032,10 @@ function ObtPlatformApp() {
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 onClick={() => setActiveView('landing')}
-                className={`px-3 py-1 rounded-lg font-bold transition ${
-                  activeView === 'landing'
-                    ? 'bg-[#BE4A01] text-white'
-                    : 'bg-black/25 text-[#C5C29F] hover:text-white'
-                }`}
+                className={`px-3 py-1 rounded-lg font-bold transition ${activeView === 'landing'
+                  ? 'bg-[#BE4A01] text-white'
+                  : 'bg-black/25 text-[#C5C29F] hover:text-white'
+                  }`}
               >
                 {t.btn_public_site}
               </button>
@@ -3050,21 +3044,19 @@ function ObtPlatformApp() {
                   setActiveView('lms');
                   setLmsScreen('dashboard');
                 }}
-                className={`px-3 py-1 rounded-lg font-bold transition ${
-                  activeView === 'lms'
-                    ? 'bg-[#BE4A01] text-white'
-                    : 'bg-black/25 text-[#C5C29F] hover:text-white'
-                }`}
+                className={`px-3 py-1 rounded-lg font-bold transition ${activeView === 'lms'
+                  ? 'bg-[#BE4A01] text-white'
+                  : 'bg-black/25 text-[#C5C29F] hover:text-white'
+                  }`}
               >
                 {t.btn_enter_lms}
               </button>
               <button
                 onClick={() => setActiveView('admin')}
-                className={`px-3 py-1 rounded-lg font-bold transition flex items-center space-x-1.5 ${
-                  activeView === 'admin'
-                    ? 'bg-[#BE4A01] text-white'
-                    : 'bg-black/25 text-[#C5C29F] hover:text-white'
-                }`}
+                className={`px-3 py-1 rounded-lg font-bold transition flex items-center space-x-1.5 ${activeView === 'admin'
+                  ? 'bg-[#BE4A01] text-white'
+                  : 'bg-black/25 text-[#C5C29F] hover:text-white'
+                  }`}
               >
                 <span>{t.btn_admin_panel}</span>
                 {pendingUsersCount > 0 && (
@@ -3104,9 +3096,8 @@ function ObtPlatformApp() {
       {activeView === 'landing' && (
         <div className="flex-1 flex flex-col">
           <header
-            className={`border-b border-[#C5C29F]/50 bg-[#F6F5EB]/95 backdrop-blur sticky z-40 ${
-              currentUser?.role === 'admin' ? 'top-[42px]' : 'top-0'
-            }`}
+            className={`border-b border-[#C5C29F]/50 bg-[#F6F5EB]/95 backdrop-blur sticky z-40 ${currentUser?.role === 'admin' ? 'top-[42px]' : 'top-0'
+              }`}
           >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex justify-between items-center gap-4">
               <a href="#top" className="shrink-0">
@@ -3136,17 +3127,15 @@ function ObtPlatformApp() {
                 <div className="flex items-center bg-[#3F3E20]/10 rounded-lg p-1 border border-[#C5C29F]/60">
                   <button
                     onClick={() => setLang('pt')}
-                    className={`px-2 py-0.5 rounded text-[11px] font-extrabold transition ${
-                      lang === 'pt' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
-                    }`}
+                    className={`px-2 py-0.5 rounded text-[11px] font-extrabold transition ${lang === 'pt' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
+                      }`}
                   >
                     PT
                   </button>
                   <button
                     onClick={() => setLang('en')}
-                    className={`px-2 py-0.5 rounded text-[11px] font-extrabold transition ${
-                      lang === 'en' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
-                    }`}
+                    className={`px-2 py-0.5 rounded text-[11px] font-extrabold transition ${lang === 'en' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
+                      }`}
                   >
                     EN
                   </button>
@@ -3598,11 +3587,10 @@ function ObtPlatformApp() {
                           setOfferAmount(val);
                           setOfferCustom('');
                         }}
-                        className={`border-2 py-2.5 rounded-xl font-bold text-sm transition ${
-                          !offerCustom && offerAmount === val
-                            ? 'border-[#BE4A01] bg-[#BE4A01]/10 text-[#BE4A01]'
-                            : 'border-[#C5C29F] hover:border-[#BE4A01]'
-                        }`}
+                        className={`border-2 py-2.5 rounded-xl font-bold text-sm transition ${!offerCustom && offerAmount === val
+                          ? 'border-[#BE4A01] bg-[#BE4A01]/10 text-[#BE4A01]'
+                          : 'border-[#C5C29F] hover:border-[#BE4A01]'
+                          }`}
                       >
                         R$ {val}
                       </button>
@@ -3651,11 +3639,10 @@ function ObtPlatformApp() {
                       <button
                         type="button"
                         onClick={() => setOfferMethod('pix')}
-                        className={`p-3 border rounded-xl flex items-center justify-center space-x-2 transition ${
-                          offerMethod === 'pix'
-                            ? 'border-[#BE4A01] bg-[#BE4A01]/10 text-[#BE4A01]'
-                            : 'border-[#C5C29F] bg-[#F6F5EB]'
-                        }`}
+                        className={`p-3 border rounded-xl flex items-center justify-center space-x-2 transition ${offerMethod === 'pix'
+                          ? 'border-[#BE4A01] bg-[#BE4A01]/10 text-[#BE4A01]'
+                          : 'border-[#C5C29F] bg-[#F6F5EB]'
+                          }`}
                       >
                         <QrCode className="w-4 h-4" />
                         <span>PIX</span>
@@ -3663,11 +3650,10 @@ function ObtPlatformApp() {
                       <button
                         type="button"
                         onClick={() => setOfferMethod('card')}
-                        className={`p-3 border rounded-xl flex items-center justify-center space-x-2 transition ${
-                          offerMethod === 'card'
-                            ? 'border-[#BE4A01] bg-[#BE4A01]/10 text-[#BE4A01]'
-                            : 'border-[#C5C29F] bg-[#F6F5EB]'
-                        }`}
+                        className={`p-3 border rounded-xl flex items-center justify-center space-x-2 transition ${offerMethod === 'card'
+                          ? 'border-[#BE4A01] bg-[#BE4A01]/10 text-[#BE4A01]'
+                          : 'border-[#C5C29F] bg-[#F6F5EB]'
+                          }`}
                       >
                         <CreditCard className="w-4 h-4" />
                         <span>Cartão / Global</span>
@@ -3828,9 +3814,8 @@ function ObtPlatformApp() {
       {activeView === 'lms' && lmsScreen === 'dashboard' && currentUser && (
         <div className="flex-1 flex flex-col">
           <header
-            className={`bg-white border-b border-[#C5C29F]/60 px-4 lg:px-8 py-3.5 sticky z-40 shadow-sm ${
-              currentUser.role === 'admin' ? 'top-[42px]' : 'top-0'
-            }`}
+            className={`bg-white border-b border-[#C5C29F]/60 px-4 lg:px-8 py-3.5 sticky z-40 shadow-sm ${currentUser.role === 'admin' ? 'top-[42px]' : 'top-0'
+              }`}
           >
             <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-4">
               <div className="flex items-center space-x-3">
@@ -3848,17 +3833,15 @@ function ObtPlatformApp() {
                 <div className="flex items-center bg-[#3F3E20]/10 rounded-lg p-1 border border-[#C5C29F]/60">
                   <button
                     onClick={() => setLang('pt')}
-                    className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
-                      lang === 'pt' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
-                    }`}
+                    className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${lang === 'pt' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
+                      }`}
                   >
                     PT
                   </button>
                   <button
                     onClick={() => setLang('en')}
-                    className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
-                      lang === 'en' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
-                    }`}
+                    className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${lang === 'en' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
+                      }`}
                   >
                     EN
                   </button>
@@ -4028,9 +4011,8 @@ function ObtPlatformApp() {
                         </div>
                         <div className="w-full h-2 rounded-full bg-[#C5C29F]/35 overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              info.status === 'completed' ? 'bg-[#777D45]' : 'bg-[#BE4A01]'
-                            }`}
+                            className={`h-full rounded-full transition-all duration-300 ${info.status === 'completed' ? 'bg-[#777D45]' : 'bg-[#BE4A01]'
+                              }`}
                             style={{ width: `${info.percent}%` }}
                           />
                         </div>
@@ -4058,9 +4040,8 @@ function ObtPlatformApp() {
       {activeView === 'lms' && lmsScreen === 'classroom' && currentUser && (
         <div className="flex-1 flex flex-col">
           <header
-            className={`bg-white border-b border-[#C5C29F]/60 px-4 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-4 sticky z-40 shadow-sm ${
-              currentUser.role === 'admin' ? 'top-[42px]' : 'top-0'
-            }`}
+            className={`bg-white border-b border-[#C5C29F]/60 px-4 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-4 sticky z-40 shadow-sm ${currentUser.role === 'admin' ? 'top-[42px]' : 'top-0'
+              }`}
           >
             <div className="flex items-center space-x-3 min-w-0">
               <button
@@ -4111,17 +4092,15 @@ function ObtPlatformApp() {
               <div className="flex items-center bg-[#3F3E20]/10 rounded-lg p-1 border border-[#C5C29F]/60">
                 <button
                   onClick={() => setLang('pt')}
-                  className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
-                    lang === 'pt' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
-                  }`}
+                  className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${lang === 'pt' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
+                    }`}
                 >
                   PT
                 </button>
                 <button
                   onClick={() => setLang('en')}
-                  className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${
-                    lang === 'en' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
-                  }`}
+                  className={`px-2 py-0.5 rounded text-xs font-extrabold transition ${lang === 'en' ? 'bg-[#3F3E20] text-[#F6F5EB]' : 'text-[#3F3E20]'
+                    }`}
                 >
                   EN
                 </button>
@@ -4225,11 +4204,10 @@ function ObtPlatformApp() {
 
                     <button
                       onClick={() => handleToggleLessonComplete(currentLesson?.id)}
-                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow ${
-                        userProgress[currentLesson.id]?.status === 'completed'
-                          ? 'bg-[#777D45] text-white hover:bg-[#3F3E20]'
-                          : 'bg-[#BE4A01] text-white hover:bg-[#9E3B00]'
-                      }`}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow ${userProgress[currentLesson.id]?.status === 'completed'
+                        ? 'bg-[#777D45] text-white hover:bg-[#3F3E20]'
+                        : 'bg-[#BE4A01] text-white hover:bg-[#9E3B00]'
+                        }`}
                     >
                       <CheckCircle className="w-4 h-4" />
                       <span>
@@ -4298,33 +4276,30 @@ function ObtPlatformApp() {
                   <div className="flex flex-wrap border-b border-[#C5C29F]/40 bg-[#F6F5EB]">
                     <button
                       onClick={() => setLessonTab('qa')}
-                      className={`px-5 py-3.5 text-xs font-bold border-b-2 flex items-center space-x-2 transition ${
-                        lessonTab === 'qa'
-                          ? 'border-[#BE4A01] text-[#BE4A01]'
-                          : 'border-transparent text-[#3F3E20]/70 hover:text-[#3F3E20]'
-                      }`}
+                      className={`px-5 py-3.5 text-xs font-bold border-b-2 flex items-center space-x-2 transition ${lessonTab === 'qa'
+                        ? 'border-[#BE4A01] text-[#BE4A01]'
+                        : 'border-transparent text-[#3F3E20]/70 hover:text-[#3F3E20]'
+                        }`}
                     >
                       <MessageSquare className="w-4 h-4" />
                       <span>{t.lms_tab_qa}</span>
                     </button>
                     <button
                       onClick={() => setLessonTab('dynamic')}
-                      className={`px-5 py-3.5 text-xs font-bold border-b-2 flex items-center space-x-2 transition ${
-                        lessonTab === 'dynamic'
-                          ? 'border-[#BE4A01] text-[#BE4A01]'
-                          : 'border-transparent text-[#3F3E20]/70 hover:text-[#3F3E20]'
-                      }`}
+                      className={`px-5 py-3.5 text-xs font-bold border-b-2 flex items-center space-x-2 transition ${lessonTab === 'dynamic'
+                        ? 'border-[#BE4A01] text-[#BE4A01]'
+                        : 'border-transparent text-[#3F3E20]/70 hover:text-[#3F3E20]'
+                        }`}
                     >
                       <Sparkles className="w-4 h-4" />
                       <span>{t.lms_tab_dynamic}</span>
                     </button>
                     <button
                       onClick={() => setLessonTab('materials')}
-                      className={`px-5 py-3.5 text-xs font-bold border-b-2 flex items-center space-x-2 transition ${
-                        lessonTab === 'materials'
-                          ? 'border-[#BE4A01] text-[#BE4A01]'
-                          : 'border-transparent text-[#3F3E20]/70 hover:text-[#3F3E20]'
-                      }`}
+                      className={`px-5 py-3.5 text-xs font-bold border-b-2 flex items-center space-x-2 transition ${lessonTab === 'materials'
+                        ? 'border-[#BE4A01] text-[#BE4A01]'
+                        : 'border-transparent text-[#3F3E20]/70 hover:text-[#3F3E20]'
+                        }`}
                     >
                       <FileText className="w-4 h-4" />
                       <span>{t.lms_tab_materials}</span>
@@ -4484,18 +4459,17 @@ function ObtPlatformApp() {
                         >
                           {lang === 'pt'
                             ? currentLesson.dynamic_pt ||
-                              'Nenhuma dinâmica cadastrada para esta aula.'
+                            'Nenhuma dinâmica cadastrada para esta aula.'
                             : currentLesson.dynamic_en ||
-                              currentLesson.dynamic_pt ||
-                              'No exercise registered for this lesson.'}
+                            currentLesson.dynamic_pt ||
+                            'No exercise registered for this lesson.'}
                         </p>
                         <button
                           onClick={() => handleToggleDynamicComplete(currentLesson?.id)}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
-                            userProgress[currentLesson.id]?.dynamic_completed
-                              ? 'bg-[#777D45] text-white'
-                              : 'bg-[#3F3E20] hover:bg-[#BE4A01] text-white'
-                          }`}
+                          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${userProgress[currentLesson.id]?.dynamic_completed
+                            ? 'bg-[#777D45] text-white'
+                            : 'bg-[#3F3E20] hover:bg-[#BE4A01] text-white'
+                            }`}
                         >
                           <CheckCircle className="w-4 h-4" />
                           <span>
@@ -4570,17 +4544,15 @@ function ObtPlatformApp() {
                             setSelectedLessonId(lesson.id);
                             setLessonTab('qa');
                           }}
-                          className={`w-full text-left p-3 rounded-xl border transition flex items-start justify-between gap-2 ${
-                            isActive
-                              ? 'border-[#BE4A01] bg-[#BE4A01]/5'
-                              : 'border-[#C5C29F]/40 bg-[#F6F5EB] hover:border-[#C5C29F]'
-                          }`}
+                          className={`w-full text-left p-3 rounded-xl border transition flex items-start justify-between gap-2 ${isActive
+                            ? 'border-[#BE4A01] bg-[#BE4A01]/5'
+                            : 'border-[#C5C29F]/40 bg-[#F6F5EB] hover:border-[#C5C29F]'
+                            }`}
                         >
                           <div className="min-w-0">
                             <p
-                              className={`text-xs font-bold ${
-                                isActive ? 'text-[#BE4A01]' : 'text-[#3F3E20]'
-                              }`}
+                              className={`text-xs font-bold ${isActive ? 'text-[#BE4A01]' : 'text-[#3F3E20]'
+                                }`}
                             >
                               {String(lesson.order_index || 1).padStart(2, '0')}.{' '}
                               {lang === 'pt' ? lesson.title_pt : lesson.title_en || lesson.title_pt}
@@ -4667,11 +4639,10 @@ function ObtPlatformApp() {
                       setAdminTab(tabItem.id);
                       if (tabItem.id !== 'modules') setAdminSelectedModuleId(null);
                     }}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center space-x-2 border transition ${
-                      adminTab === tabItem.id
-                        ? 'bg-[#3F3E20] text-white border-[#3F3E20]'
-                        : 'bg-white text-[#3F3E20] border-[#C5C29F] hover:border-[#BE4A01]'
-                    }`}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center space-x-2 border transition ${adminTab === tabItem.id
+                      ? 'bg-[#3F3E20] text-white border-[#3F3E20]'
+                      : 'bg-white text-[#3F3E20] border-[#C5C29F] hover:border-[#BE4A01]'
+                      }`}
                   >
                     <IconComp className="w-4 h-4" />
                     <span>{tabItem.label}</span>
@@ -4826,11 +4797,10 @@ function ObtPlatformApp() {
                             Módulo {String(mod.order_index || 1).padStart(2, '0')}
                           </span>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              mod.is_published !== false
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-slate-200 text-slate-700'
-                            }`}
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${mod.is_published !== false
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-200 text-slate-700'
+                              }`}
                           >
                             {mod.is_published !== false ? 'Publicado' : 'Oculto'}
                           </span>
@@ -4911,21 +4881,19 @@ function ObtPlatformApp() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setAdminModuleSubTab('lessons')}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
-                      adminModuleSubTab === 'lessons'
-                        ? 'bg-[#BE4A01] text-white'
-                        : 'bg-[#F6F5EB] text-[#3F3E20]'
-                    }`}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${adminModuleSubTab === 'lessons'
+                      ? 'bg-[#BE4A01] text-white'
+                      : 'bg-[#F6F5EB] text-[#3F3E20]'
+                      }`}
                   >
                     Aulas deste Módulo ({adminModuleLessons.length})
                   </button>
                   <button
                     onClick={() => setAdminModuleSubTab('settings')}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
-                      adminModuleSubTab === 'settings'
-                        ? 'bg-[#BE4A01] text-white'
-                        : 'bg-[#F6F5EB] text-[#3F3E20]'
-                    }`}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${adminModuleSubTab === 'settings'
+                      ? 'bg-[#BE4A01] text-white'
+                      : 'bg-[#F6F5EB] text-[#3F3E20]'
+                      }`}
                   >
                     Dados do Módulo & Cordel
                   </button>
@@ -5603,9 +5571,8 @@ function ObtPlatformApp() {
                         />
                       )}
                       <span
-                        className={`absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          BADGE_COLOR_CLASSES[item.badge_color] || BADGE_COLOR_CLASSES.telha
-                        }`}
+                        className={`absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${BADGE_COLOR_CLASSES[item.badge_color] || BADGE_COLOR_CLASSES.telha
+                          }`}
                       >
                         {item.category_pt}
                       </span>
@@ -5679,11 +5646,10 @@ function ObtPlatformApp() {
                     <button
                       key={f.id}
                       onClick={() => setUserFilter(f.id)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
-                        userFilter === f.id
-                          ? 'bg-[#3F3E20] text-white border-[#3F3E20]'
-                          : 'bg-[#F6F5EB] text-[#3F3E20] border-[#C5C29F]'
-                      }`}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${userFilter === f.id
+                        ? 'bg-[#3F3E20] text-white border-[#3F3E20]'
+                        : 'bg-[#F6F5EB] text-[#3F3E20] border-[#C5C29F]'
+                        }`}
                     >
                       {f.label}
                     </button>
@@ -5769,11 +5735,10 @@ function ObtPlatformApp() {
                           </td>
                           <td className="py-3.5 px-3">
                             <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                                approved
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
-                              }`}
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${approved
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                                }`}
                             >
                               {approved ? 'Aprovado' : 'Pendente'}
                             </span>
@@ -5831,15 +5796,18 @@ function ObtPlatformApp() {
           {/* ABA: OFERTAS */}
           {adminTab === 'donations' && (
             <AdminDonationsTab donations={donationsList}
-             onDonationsChange={setDonationsList}
-             supabaseUrl={SUPABASE_URL}
-            supabaseAnonKey={SUPABASE_ANON_KEY}
-            sessionToken={sessionToken}
-            currentUser={currentUser}
-            lang={lang}
-            notify={notify} />
-      )}
+              onDonationsChange={setDonationsList}
+              supabaseUrl={SUPABASE_URL}
+              supabaseAnonKey={SUPABASE_ANON_KEY}
+              sessionToken={sessionToken}
+              currentUser={currentUser}
+              lang={lang}
+              notify={notify} />
 
+          )}
+        </main>
+      )}
+      
       {/* ================================================================= */}
       {/* MODAL DE LOGIN / CADASTRO                                         */}
       {/* ================================================================= */}
@@ -5860,22 +5828,20 @@ function ObtPlatformApp() {
                 <button
                   type="button"
                   onClick={() => setAuthMode('login')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                    authMode === 'login'
-                      ? 'bg-[#3F3E20] text-white shadow'
-                      : 'text-[#3F3E20]/70 hover:text-[#3F3E20]'
-                  }`}
+                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${authMode === 'login'
+                    ? 'bg-[#3F3E20] text-white shadow'
+                    : 'text-[#3F3E20]/70 hover:text-[#3F3E20]'
+                    }`}
                 >
                   Entrar
                 </button>
                 <button
                   type="button"
                   onClick={() => setAuthMode('signup')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                    authMode === 'signup'
-                      ? 'bg-[#3F3E20] text-white shadow'
-                      : 'text-[#3F3E20]/70 hover:text-[#3F3E20]'
-                  }`}
+                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${authMode === 'signup'
+                    ? 'bg-[#3F3E20] text-white shadow'
+                    : 'text-[#3F3E20]/70 hover:text-[#3F3E20]'
+                    }`}
                 >
                   Solicitar Cadastro
                 </button>
@@ -6021,8 +5987,8 @@ function ObtPlatformApp() {
                 {authLoading
                   ? 'Processando...'
                   : authMode === 'login'
-                  ? 'Entrar na Plataforma'
-                  : 'Enviar Solicitação'}
+                    ? 'Entrar na Plataforma'
+                    : 'Enviar Solicitação'}
               </button>
             </form>
           </div>
@@ -6203,11 +6169,10 @@ function ObtPlatformApp() {
                   setConfirmModal(null);
                   if (fn) fn();
                 }}
-                className={`px-4 py-2 rounded-xl text-white text-xs font-bold shadow ${
-                  confirmModal.danger
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-[#BE4A01] hover:bg-[#9E3B00]'
-                }`}
+                className={`px-4 py-2 rounded-xl text-white text-xs font-bold shadow ${confirmModal.danger
+                  ? 'bg-red-600 hover:bg-red-700'
+                  : 'bg-[#BE4A01] hover:bg-[#9E3B00]'
+                  }`}
               >
                 {confirmModal.confirmLabel || 'Confirmar'}
               </button>
@@ -6220,11 +6185,10 @@ function ObtPlatformApp() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-[60] max-w-sm px-4 py-3 rounded-xl shadow-2xl border flex items-start space-x-3 text-xs font-bold ${
-            toast.type === 'error'
-              ? 'bg-red-700 text-white border-red-400'
-              : 'bg-[#3F3E20] text-[#F6F5EB] border-[#C5C29F]/40'
-          }`}
+          className={`fixed bottom-5 right-5 z-[60] max-w-sm px-4 py-3 rounded-xl shadow-2xl border flex items-start space-x-3 text-xs font-bold ${toast.type === 'error'
+            ? 'bg-red-700 text-white border-red-400'
+            : 'bg-[#3F3E20] text-[#F6F5EB] border-[#C5C29F]/40'
+            }`}
         >
           {toast.type === 'error' ? (
             <ApprovalAlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-red-200" />
